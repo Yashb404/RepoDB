@@ -42,6 +42,7 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | D34 | Revision limit reached → 409 `CONFLICT` with "fork it to continue" | 400 | It is a state conflict, not a malformed request; the same request was valid earlier |
 | D35 | Fork = read through `getBlueprint` (same 404/expiry rules) → `createBlueprint` with `forkedFrom` → `$inc` parent `forkCount` | Copy documents directly | Reuses the create path, so forks are scanned, validated and get a fresh token exactly like new blueprints. `forkCount` is display-only and best-effort. |
 | D36 | Allocator dependencies (`maxRetries`, `readLatestRev`) are injectable | Test seams via mocks | Lets tests force "always loses the race" and "slow writer finishes late" deterministically against the real database |
+| D37 | `.vercelignore` excludes `.env*` (except `.env.example`), `dist`, `*.tsbuildinfo`, `node_modules`, `.vercel`, `.code0`; the build runs `tsc -b --force` | Rely on `.gitignore` | **Found on the first deploy:** the Vercel CLI uploaded gitignored files, including `.env` and stale `dist/` + `tsbuildinfo`. The cached build info made `tsc -b` skip compiling, so production ran old code. `--force` makes the production build ignore any incremental state. |
 
 ## Failure modes
 

@@ -1,0 +1,13 @@
+# The Vercel CLI uploads files that .gitignore excludes unless they are listed here.
+# Never upload secrets, local build output or build caches: Vercel builds from source.
+.env
+.env.*
+!.env.example
+node_modules
+**/dist
+*.tsbuildinfo
+coverage
+.vercel
+.code0
+playwright-report
+test-results
