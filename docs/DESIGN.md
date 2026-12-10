@@ -27,6 +27,9 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | D19 | Local-only links use native `CompressionStream('deflate-raw')` + base64url; decompression is streamed and aborted at 128 KB | lz-string | No dependency, and the decompressed-size cap is enforceable (decompression-bomb protection) |
 | D20 | Local dev: Vite proxies `/api` to Express | `vercel dev` | Fewer moving parts; the same app code runs in both places |
 | D21 | Express 5 + Zod 4 conventions | Express 4 | Express 5 forwards async errors; note `/{*splat}` wildcard syntax and read-only `req.query`. Zod 4: `error` param, `z.flattenError`. TS `strict`. |
+| D22 | Pin TypeScript 6.0.3, not the latest 7.x | TS 7 (native compiler) | typescript-eslint 8.75 declares peer `typescript >=4.8.4 <6.1.0`; upgrade once lint tooling supports 7 |
+| D23 | Vercel function (`api/index.js`) imports the **compiled** server (`server/dist`); workspace packages export `dist` | Let Vercel compile TS source | One deterministic build (`tsc -b`) for local, CI and Vercel; no reliance on how the Vercel builder resolves `.js`→`.ts` imports across workspaces |
+| D24 | `createApp(config)` builds the app without listening or connecting; `server/src/index.ts` (local) and `api/index.js` (Vercel) are thin entries | One file that does everything | Tests and Vercel import the same app; no port binding in tests |
 
 ## Failure modes
 
