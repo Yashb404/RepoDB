@@ -2,7 +2,7 @@
 
 **Postgres sandboxes that run in your browser tab, with links you can share, fork and version like a GitHub repo.**
 
-> Status: **M1 in progress.** M0 is deployed at https://repodb-tau.vercel.app; the blueprint API (create, open, revise, fork, delete) is live, the UI is next. This README is the build plan; sections marked _coming_ get filled in as each milestone lands.
+> Status: **M1 in progress.** M0 is deployed at https://repodb-tau.vercel.app; the blueprint API (create, open, revise, fork, delete) is live, and the in-tab runner with presets is built; saving and opening links from the UI is next. This README is the build plan; sections marked _coming_ get filled in as each milestone lands.
 
 ---
 
@@ -42,8 +42,8 @@ Each milestone ships on its own and is tested and deployed before the next one s
 - [x] Deployed to Vercel with a `/api/health` that pings MongoDB
 
 ### M1: Core (the product works end to end)
-- [ ] Run schema + seed + query in a fresh in-tab Postgres per run; see rows, timing or the exact Postgres error
-- [ ] 3 preset examples: JSONB filtering, window-function ranking, index vs seq scan with `EXPLAIN ANALYZE`
+- [x] Run schema + seed + query in a fresh in-tab Postgres per run; see rows, timing or the exact Postgres error
+- [x] 3 preset examples: JSONB filtering, window-function ranking, index vs seq scan with `EXPLAIN ANALYZE`
 - [ ] Save → shareable link + owner token (shown once), with expiry choice
 - [ ] Open a link (latest or `?rev=N`), view, run
 - [ ] Owner saves new immutable revisions
@@ -56,7 +56,7 @@ Each milestone ships on its own and is tested and deployed before the next one s
 - [ ] Revision history as a commit list with messages
 - [ ] Side-by-side diff between any two revisions
 - [ ] "My blueprints" page, kept in your browser only (no accounts)
-- [ ] Cancel a runaway query
+- [x] Cancel a runaway query
 
 ### M3: Proposals (merge, PR-style)
 - [ ] Fork owner opens a proposal back to the parent
@@ -100,7 +100,7 @@ flowchart LR
 | Path | Responsibility |
 |---|---|
 | `packages/scanner` | Pure TS secret scanner, no dependencies. Used by the client (warn early) and the server (enforce). |
-| `packages/fixtures` | Preset blueprints. Feed the UI presets **and** the Node golden tests, so a preset that doesn't work fails CI. |
+| `client/src/presets.ts` | Preset blueprints. Feed the UI **and** the Node golden tests (`client/test/golden.test.ts`), which run them through the same runner code as the browser, so a preset that doesn't work fails CI. |
 | `server/` | Express API. `routes → controllers → services → models`, plus middleware (request id, helmet, body limit, rate limit, validation, error handler). |
 | `client/` | Vite + React + Tailwind. Editor, runner Worker, results grid, blueprint/revision/fork/proposal views. |
 | `api/` | Thin Vercel entry that re-exports the Express app. |

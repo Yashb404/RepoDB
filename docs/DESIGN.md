@@ -43,6 +43,11 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | D35 | Fork = read through `getBlueprint` (same 404/expiry rules) → `createBlueprint` with `forkedFrom` → `$inc` parent `forkCount` | Copy documents directly | Reuses the create path, so forks are scanned, validated and get a fresh token exactly like new blueprints. `forkCount` is display-only and best-effort. |
 | D36 | Allocator dependencies (`maxRetries`, `readLatestRev`) are injectable | Test seams via mocks | Lets tests force "always loses the race" and "slow writer finishes late" deterministically against the real database |
 | D37 | `.vercelignore` excludes `.env*` (except `.env.example`), `dist`, `*.tsbuildinfo`, `node_modules`, `.vercel`, `.code0`; the build runs `tsc -b --force` | Rely on `.gitignore` | **Found on the first deploy:** the Vercel CLI uploaded gitignored files, including `.env` and stale `dist/` + `tsbuildinfo`. The cached build info made `tsc -b` skip compiling, so production ran old code. `--force` makes the production build ignore any incremental state. |
+| D38 | Presets live in `client/src/presets.ts`; golden tests in `client/test/` run them through the same `runScript` the browser worker uses | A `packages/fixtures` workspace | Only the client and its tests consume presets, so a package would add a build step for nothing. Running the real `runScript` in Node PGlite means the tests exercise the browser code path, not a copy. |
+| D39 | One Web Worker per run, each with its own PGlite; a spare worker boots in the background so Run starts instantly; after the run (or Stop) the worker is terminated | One long-lived PGlite reset between runs | "Fresh database every run" holds by construction (nothing to reset). Stop = `worker.terminate()`, which works even mid-query, because Postgres can't refuse it. Cost: one boot per run, hidden by the spare. |
+| D40 | int8 values are kept as Postgres text (custom parser for oid 20) | PGlite default (JS number) | Found by probing: the default turns `9007199254740993::bigint` into `…992`. A golden test pins this. numeric already arrives as text. |
+| D41 | The worker formats every value to a display string, capped at 1,000 rows per result set, 1,000 characters per cell and 20 result sets | Send raw values to the UI | Only strings cross `postMessage`, React renders them as escaped text, and a huge result can't freeze the tab. The real totals are reported, so the UI says "showing 1,000 of 5,000". |
+| D42 | Results with no command and no columns (comment-only or empty query) are dropped | Show them | Postgres answers an empty query with an "empty query" message, not a statement; showing it as "Statement 1 · ok" would be noise. |
 
 ## Failure modes
 
@@ -59,13 +64,14 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | Cold start on Vercel | First request slow | Connection promise cached at module scope |
 
 ## Open items to verify (VERIFY BEFORE USE)
+- [ ] PGlite's bundle contains direct `eval` calls (Vite build warning). Check whether they run at runtime under a CSP without `'unsafe-eval'` before shipping the M4 CSP. Test: production build + CSP header + the existing E2E suite.
 
 - [x] Vercel `/api/(.*)` rewrite keeps the original path for Express routing. Verified 2026-12-11: unknown `/api/nope` returns our 404 shape; `/api/blueprints/:slug` routes correctly.
 - [x] `req.ip` on Vercel with `trust proxy = 1`. Verified 2026-12-11: equal to the caller's public IP (checked against api.ipify.org at the same moment). Temporary probe removed.
 - [x] Workspace package (`packages/scanner`) bundles into the Vercel function. Verified: live `/api/health` reports `scannerRules: 5`.
 - [x] Deep SPA route `/b/test` serves `index.html`. Verified: 200 `text/html`.
 - [ ] Whether `worker-src blob:` is actually needed by the production build; drop it if not
-- [ ] PGlite exact version, its asset loading under the production CSP
+- [ ] PGlite asset loading under the production CSP. (Version pinned: 0.6.3, which reports Postgres 19.0. Asset loading verified under `vite preview` without CSP by the E2E suite.)
 - [ ] "I found no…" related-work claim re-checked before submission
 
 ## Mutation checks (deliberate breaks → the test that must fail)
