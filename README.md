@@ -2,7 +2,7 @@
 
 **Postgres sandboxes that run in your browser tab, with links you can share, fork and version like a GitHub repo.**
 
-> Status: **M0 in progress** (skeleton builds and tests locally; deploy not yet verified). This README is the build plan; sections marked _coming_ get filled in as each milestone lands.
+> Status: **M1 in progress.** M0 is deployed at https://repodb-tau.vercel.app; the blueprint API (create, open, revise, fork, delete) is live, the UI is next. This README is the build plan; sections marked _coming_ get filled in as each milestone lands.
 
 ---
 
@@ -38,8 +38,8 @@ Collaboration is **asynchronous** (share → fork → propose → review). Real-
 Each milestone ships on its own and is tested and deployed before the next one starts.
 
 ### M0: Skeleton
-- [ ] npm-workspaces monorepo, TypeScript strict, ESLint, Vitest, CI
-- [ ] Deployed to Vercel with a `/api/health` that pings MongoDB
+- [x] npm-workspaces monorepo, TypeScript strict, ESLint, Vitest, CI
+- [x] Deployed to Vercel with a `/api/health` that pings MongoDB
 
 ### M1: Core (the product works end to end)
 - [ ] Run schema + seed + query in a fresh in-tab Postgres per run; see rows, timing or the exact Postgres error

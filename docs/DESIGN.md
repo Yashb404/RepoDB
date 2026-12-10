@@ -60,10 +60,10 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 
 ## Open items to verify (VERIFY BEFORE USE)
 
-- [ ] Vercel `/api/(.*)` rewrite keeps the original path for Express routing (hour-1 spike)
-- [ ] `req.ip` on Vercel with `trust proxy = 1` (hour-1 spike)
-- [ ] Workspace package (`packages/scanner`) bundles into the Vercel function (hour-1 spike)
-- [ ] Deep SPA route `/b/test` serves `index.html` (hour-1 spike)
+- [x] Vercel `/api/(.*)` rewrite keeps the original path for Express routing. Verified 2026-12-11: unknown `/api/nope` returns our 404 shape; `/api/blueprints/:slug` routes correctly.
+- [x] `req.ip` on Vercel with `trust proxy = 1`. Verified 2026-12-11: equal to the caller's public IP (checked against api.ipify.org at the same moment). Temporary probe removed.
+- [x] Workspace package (`packages/scanner`) bundles into the Vercel function. Verified: live `/api/health` reports `scannerRules: 5`.
+- [x] Deep SPA route `/b/test` serves `index.html`. Verified: 200 `text/html`.
 - [ ] Whether `worker-src blob:` is actually needed by the production build; drop it if not
 - [ ] PGlite exact version, its asset loading under the production CSP
 - [ ] "I found no…" related-work claim re-checked before submission
