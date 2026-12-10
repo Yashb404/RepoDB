@@ -33,6 +33,15 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | D25 | ESLint `no-restricted-imports` forbids `client/` from importing `server/` code | Rely on discipline | The client tsconfig doesn't stop `../../server/src/...` imports; the lint rule makes the layering enforced, not assumed |
 | D26 | Scanner rules: BLOCK `aws-access-key-id`, `private-key`, `credential-uri`; WARN `jwt`, `high-entropy-token` (generic: fires only if no specific rule hit that line, so a JWT isn't reported twice) | Port gitleaks/trufflehog rule sets | 5 rules I can explain and test; the scanner is a guardrail, not DLP |
 | D27 | High-entropy rule: token ≥ 32 chars of base64 alphabet, not hex/UUID, mixes lower+upper+digit, Shannon entropy ≥ 4.0 bits/char | Entropy only; higher threshold | **Measured** (10,000 random 32-char base64url tokens): min 4.02, p1 4.22, median 4.56, 0 below 4.0. **But** long camelCase identifiers with a digit score 4.10–4.52, so they get flagged. Accepted because the rule is WARN-only and SQL identifiers are usually snake_case (flagged: 0 of 1,000 realistic seed rows). Listed as a known limitation. |
+| D28 | Field over its character limit → 400 `VALIDATION_ERROR` (Zod); only a body over 128 KB → 413 | 413 for both | The parser rejects oversize bodies before any code runs; field limits are ordinary validation with per-field messages |
+| D29 | A malformed slug returns the same 404 as an unknown one | 400 for bad format | Callers can't distinguish "invalid" from "doesn't exist" |
+| D30 | `Cache-Control: no-store` on every `/api` response | Per-route caching | The create response carries the owner token; deletes and expiry must take effect immediately, with no stale copies in caches |
+| D31 | Keep the global `sanitizeFilter`, and wrap our own operators in `mongoose.trusted()` (one `notExpired()` helper) | Drop `sanitizeFilter` and rely on Zod | Two independent layers against operator injection. Mutation check proves the layer is live: removing `trusted()` makes our own `$gt` inert and 5 tests fail. |
+| D32 | Create = insert blueprint (retry ≤ 3 on slug E11000) → insert revision 1 → on failure delete the blueprint | Transaction | No replica-set requirement; the compensation keeps "every blueprint has rev 1". Gap: the compensation path has no test (forcing the second insert to fail needs a fault hook). |
+| D33 | Auth order: missing/malformed Bearer → 401 (before any DB read) → blueprint not found/expired → 404 → token mismatch → 403 | Check token first against the DB | 401 depends only on the request, so it leaks nothing; 404 vs 403 reveals existence, but the slug already grants read access |
+| D34 | Revision limit reached → 409 `CONFLICT` with "fork it to continue" | 400 | It is a state conflict, not a malformed request; the same request was valid earlier |
+| D35 | Fork = read through `getBlueprint` (same 404/expiry rules) → `createBlueprint` with `forkedFrom` → `$inc` parent `forkCount` | Copy documents directly | Reuses the create path, so forks are scanned, validated and get a fresh token exactly like new blueprints. `forkCount` is display-only and best-effort. |
+| D36 | Allocator dependencies (`maxRetries`, `readLatestRev`) are injectable | Test seams via mocks | Lets tests force "always loses the race" and "slow writer finishes late" deterministically against the real database |
 
 ## Failure modes
 
@@ -41,6 +50,7 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | Mongo unreachable | API 500s | `INTERNAL` error shape, `/api/health` reports it; client shows a retryable error; running SQL still works offline |
 | TTL monitor lag | Expired docs still in the DB briefly | Read-time filter on every route (D7) |
 | Crash mid-revoke | Orphaned revisions | Unreachable; TTL removes them (D8) |
+| Crash between revision insert and `$max latestRev` | Latest view shows the previous revision | The revision exists and is reachable via `?rev=N`; the next save's `$max` corrects `latestRev` |
 | Allocator contention | Retries | Bounded with jitter, then 409 (D4, D5) |
 | Slug collision | Insert fails E11000 on `slug` | Regenerate and retry, bounded |
 | Runaway query in tab | Tab busy | Cancel terminates the Worker (D18) |
@@ -66,3 +76,15 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | Drop `unique` from `revisions {blueprintId, rev}` | `models › revisions index` + `duplicate revision number` | 2026-12-11 ✔ |
 | Trust a client-supplied `X-Request-Id` | `http-contract › ignores a client-supplied request id` | 2026-12-11 ✔ |
 | Remove `helmet()` | `http-contract › sets helmet headers` | 2026-12-11 ✔ |
+| Drop read-time expiry on blueprint lookup | `blueprints › identical 404` (expired case) | 2026-12-11 ✔ |
+| Drop read-time expiry on revision lookup | `blueprints › revision gone once its expiresAt passed` | 2026-12-11 ✔ |
+| Drop `trusted()` around our `$gt` | 5 tests (all reads return 404) | 2026-12-11 ✔ |
+| Skip the scanner on create | `422 SECRET_DETECTED`, `WARN stored` | 2026-12-11 ✔ |
+| Add `ownerTokenHash` to the GET response | `GET › without any owner secret` | 2026-12-11 ✔ |
+| `z.object` instead of `z.strictObject` | `rejects unknown field` | 2026-12-11 ✔ |
+| No retry on E11000 in the allocator | `20 parallel saves`, `slow writer` | 2026-12-11 ✔ |
+| `$set` instead of `$max` for `latestRev` | `slow writer finishing late` (20 parallel saves alone did **not** catch it; deterministic test added) | 2026-12-11 ✔ |
+| Drop unique `{blueprintId, rev}` | 4 tests incl. `20 parallel saves` | 2026-12-11 ✔ |
+| Skip the owner-token check | 3 tests (403 cases) | 2026-12-11 ✔ |
+| Skip deleting revisions on revoke | `hard-deletes … no orphans` | 2026-12-11 ✔ |
+| Fork without `forkedFrom` | 3 fork tests | 2026-12-11 ✔ |

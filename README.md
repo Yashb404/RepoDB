@@ -186,12 +186,12 @@ There is deliberately **no list, search or "recent" endpoint**.
 
 | Code | HTTP | When |
 |---|---|---|
-| `VALIDATION_ERROR` | 400 | Bad body, params or query |
+| `VALIDATION_ERROR` | 400 | Bad body, params or query, including a field over its length limit |
 | `UNAUTHORIZED` | 401 | Missing owner token |
 | `FORBIDDEN` | 403 | Wrong owner token |
 | `NOT_FOUND` | 404 | Unknown, expired **or** deleted (same response for all three) |
 | `CONFLICT` | 409 | Revision allocation retries exhausted; proposal already resolved |
-| `PAYLOAD_TOO_LARGE` | 413 | Body or field over its limit |
+| `PAYLOAD_TOO_LARGE` | 413 | Request body over 128 KB |
 | `SECRET_DETECTED` | 422 | Scanner BLOCK rule matched (rule names and line numbers only, never the secret) |
 | `RATE_LIMITED` | 429 | Too many requests |
 | `INTERNAL` | 500 | Anything unexpected (no stack traces in responses) |
@@ -273,6 +273,7 @@ npm test
 - Owner tokens live in `localStorage`, so an XSS bug could steal them. Mitigated by CSP and text-only rendering, but not eliminated.
 - Proposals replace the parent's SQL with the fork's version on accept. There is no automatic 3-way merge.
 - Fork lists are not shown (only a count), because a fork's slug is its read access.
+- **The database accepts connections from any IP** (`0.0.0.0/0`), because serverless functions have no fixed outbound IPs on the free hosting tier. Access depends on the database credentials, which belong to a least-privilege user (`readWrite` on one database only), and connections use TLS.
 
 ## 12. Related work
 

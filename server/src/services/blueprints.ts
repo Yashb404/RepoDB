@@ -1,0 +1,155 @@
+import { scan } from '@repodb/scanner';
+import { AppError, notFound } from '../errors.js';
+import { hashToken, newOwnerToken, newSlug, tokenMatches } from '../lib/capabilities.js';
+import { isDuplicateKey, notExpired } from '../lib/mongo.js';
+import { Blueprint } from '../models/blueprint.js';
+import { Revision } from '../models/revision.js';
+import { EXPIRY_MS, type CreateBlueprintInput } from '../schemas.js';
+
+const SQL_FIELDS = ['schemaSql', 'seedSql', 'querySql'] as const;
+type SqlField = (typeof SQL_FIELDS)[number];
+export type FieldWarning = { field: SqlField; rule: string; line: number };
+
+const MAX_SLUG_ATTEMPTS = 3;
+
+/** Scan every SQL field. BLOCK findings stop the request (422); WARN findings are returned to be stored. */
+export function scanFields(fields: Record<SqlField, string>): FieldWarning[] {
+  const blocking: FieldWarning[] = [];
+  const warnings: FieldWarning[] = [];
+  for (const field of SQL_FIELDS) {
+    for (const finding of scan(fields[field])) {
+      const entry = { field, rule: finding.rule, line: finding.line };
+      (finding.severity === 'BLOCK' ? blocking : warnings).push(entry);
+    }
+  }
+  if (blocking.length > 0) {
+    throw new AppError('SECRET_DETECTED', 'The SQL contains what looks like a secret. Remove it and save again.', blocking);
+  }
+  return warnings;
+}
+
+interface Deps {
+  generateSlug: () => string;
+}
+
+export type ForkedFrom = { slug: string; rev: number };
+
+export async function createBlueprint(
+  input: CreateBlueprintInput,
+  deps: Deps = { generateSlug: newSlug },
+  forkedFrom: ForkedFrom | null = null,
+) {
+  const warnings = scanFields(input); // throws before anything is written
+  const ownerToken = newOwnerToken();
+  const expiresAt = new Date(Date.now() + EXPIRY_MS[input.expiry]);
+
+  // A 126-bit slug practically never collides, but the unique index is the real guarantee: retry on E11000.
+  let blueprint = null;
+  for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS && !blueprint; attempt++) {
+    try {
+      blueprint = await Blueprint.create({
+        slug: deps.generateSlug(),
+        ownerTokenHash: hashToken(ownerToken),
+        title: input.title,
+        latestRev: 1,
+        forkedFrom,
+        expiresAt,
+      });
+    } catch (err) {
+      if (!isDuplicateKey(err, 'slug')) throw err;
+    }
+  }
+  if (!blueprint) throw new Error(`Could not allocate a unique slug after ${MAX_SLUG_ATTEMPTS} attempts`);
+
+  try {
+    await Revision.create({
+      blueprintId: blueprint._id,
+      rev: 1,
+      schemaSql: input.schemaSql,
+      seedSql: input.seedSql,
+      querySql: input.querySql,
+      message: input.message,
+      warnings,
+      expiresAt,
+    });
+  } catch (err) {
+    // No transactions: undo the blueprint so we never leave one without its first revision.
+    await Blueprint.deleteOne({ _id: blueprint._id });
+    throw err;
+  }
+
+  return { slug: blueprint.slug, ownerToken, rev: 1, expiresAt, warnings };
+}
+
+export async function getBlueprint(slug: string, rev?: number) {
+  const blueprint = await Blueprint.findOne({ slug, ...notExpired() }).lean();
+  if (!blueprint) throw notFound();
+
+  const revision = await Revision.findOne({ blueprintId: blueprint._id, rev: rev ?? blueprint.latestRev, ...notExpired() }).lean();
+  if (!revision) throw notFound();
+
+  // An explicit allow-list of fields: ownerTokenHash and internal ids never leave the server.
+  return {
+    slug: blueprint.slug,
+    title: blueprint.title,
+    rev: revision.rev,
+    latestRev: blueprint.latestRev,
+    forkCount: blueprint.forkCount,
+    forkedFrom: blueprint.forkedFrom ?? null,
+    expiresAt: blueprint.expiresAt,
+    createdAt: revision.createdAt,
+    message: revision.message,
+    schemaSql: revision.schemaSql,
+    seedSql: revision.seedSql,
+    querySql: revision.querySql,
+    warnings: revision.warnings,
+  };
+}
+
+/** Load a live blueprint and check the caller's owner token. 404 if missing/expired, 403 if the token is wrong. */
+export async function loadOwnedBlueprint(slug: string, token: string) {
+  const blueprint = await Blueprint.findOne({ slug, ...notExpired() });
+  if (!blueprint) throw notFound();
+  if (!tokenMatches(token, blueprint.ownerTokenHash)) {
+    throw new AppError('FORBIDDEN', 'This owner token does not match the blueprint');
+  }
+  return blueprint;
+}
+
+/** Revision metadata for the history view, newest first. Bounded by MAX_REVISIONS per blueprint. */
+export async function listRevisions(slug: string) {
+  const blueprint = await Blueprint.findOne({ slug, ...notExpired() }).lean();
+  if (!blueprint) throw notFound();
+  const revisions = await Revision.find({ blueprintId: blueprint._id, ...notExpired() })
+    .sort({ rev: -1 })
+    .select({ rev: 1, message: 1, createdAt: 1, _id: 0 })
+    .lean();
+  return { slug, latestRev: blueprint.latestRev, revisions };
+}
+
+/** Hard delete. Blueprint first: every read goes through it, so its revisions become unreachable at once. */
+export async function deleteBlueprint(slug: string, token: string): Promise<void> {
+  const blueprint = await loadOwnedBlueprint(slug, token);
+  await Blueprint.deleteOne({ _id: blueprint._id });
+  await Revision.deleteMany({ blueprintId: blueprint._id });
+}
+
+/** Copy one revision's SQL into a brand-new blueprint (rev 1, new token). The parent can be deleted later without affecting it. */
+export async function forkBlueprint(slug: string, input: { rev?: number | undefined; expiry: CreateBlueprintInput['expiry'] }) {
+  const source = await getBlueprint(slug, input.rev); // same 404 rules as reading
+  const created = await createBlueprint(
+    {
+      title: source.title,
+      schemaSql: source.schemaSql,
+      seedSql: source.seedSql,
+      querySql: source.querySql,
+      message: `Forked from ${slug} rev ${source.rev}`,
+      expiry: input.expiry,
+    },
+    undefined,
+    { slug, rev: source.rev },
+  );
+  // Best-effort counter for display only. If the parent expired in between, nothing to update.
+  await Blueprint.updateOne({ slug, ...notExpired() }, { $inc: { forkCount: 1 } });
+  return created;
+}

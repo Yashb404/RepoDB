@@ -29,7 +29,64 @@ One entry per real development activity. Fill in each field from what actually h
   - Adopted: fixed D14 wording; README status changed to "M0 in progress".
   - Kept as-is: M0 checkboxes stay unchecked until the Vercel deploy is verified (the skeleton existing is not the gate).
   - Rejected: its mention of a `vercel dev` run as a verification path. We use the Vite `/api` proxy locally (DESIGN D20); Vercel-specific behaviour is verified on a real deploy.
-- **Outcome:** _(write in your own words)_
+- **Outcome:** Mostly confirmation rather than discovery. All five claims I could check against the code were correct, and two produced real changes: the lint rule that stops `client/` importing server code (D25), and the corrected D14 and README status. It found nothing I hadn't already designed, and its task tree was already stale: the M0 checks it proposed running had passed before it finished, and it didn't know the scanner rules existed. Its repository index was empty ("no indexed repositories"), so its graph came from reading the local checkout, which is the same thing `grep` and `npm ls` give. Useful as a second opinion on layering; not yet shown to add anything beyond a manual review.
+
+---
+
+## Entry 2: Phase 1 verification run (M0 checks and Vercel spike items)
+
+- **Date / hour:** 2026-12-11, day 1, hour ~3
+- **Task:** Run the approved Phase 1 plan: M0 checks, then the Vercel spike items that can be checked without a deploy.
+- **Files / packages in scope:** whole repo; `api/index.js`, `vercel.json`, `client/dist`
+- **What I asked:** Run the Phase 1 tasks from the plan I approved in its panel (run lint, typecheck, test, build; check the spike items; enforce the workspace graph; sync the docs).
+- **What it returned (summary of the pasted panel output; the start of its transcript, 11,389 earlier entries, was not visible to me):**
+  - Task 1.1 marked done. It committed `9617b8f` on `main`, authored under my git identity with a `Co-authored-by: Code-Zero` trailer. The commit contains only `.code0/tasks/<id>.md`, a 17-line tracking note listing the four tasks.
+  - It ran the built API entry without MongoDB and reported `/api/health` → `503 {"status":"degraded","db":"down","scannerRules":5}` and a 404 for unknown API paths, concluding "route wiring and the workspace scanner bundle are proven".
+  - It judged a `trust proxy` check low value (it would test Express, not the project).
+  - It tried to test the deep SPA route `/b/test` with `vite preview` and then with `python3 -m http.server`, and noted itself that the latter is not a real SPA-fallback test. Several of its attempts to background a process were killed by shell timeouts; two further attempts were blocked by its permission layer and I declined them.
+  - It was running on a free OpenRouter model, with 41 of 50 daily requests used at the time of the paste.
+- **What I verified, and how:**
+  - `git show --stat 9617b8f`: one added file, no source changes (claim about "fix failures" is moot: nothing needed fixing).
+  - Rebuilt and ran `api/index.js` with an unreachable `MONGODB_URI`: `/api/health` → 503 with `scannerRules: 5` after a 5 s server-selection timeout; `/api/nope` → 404 in the standard error shape. Matches its report. This also confirms the 5 rules reached the server through `@repodb/scanner`.
+  - `pgrep` for stray `vite preview` processes: none left running.
+- **What I changed or rejected, and why:**
+  - Rejected as evidence for the spike list: its `vite preview` / `http.server` attempts. Vite's preview server has its own fallback, so they say nothing about Vercel's `vercel.json` rewrite. Spike items for rewrite path, `req.ip`, and `/b/test` stay open in DESIGN.md until a real Vercel deploy.
+  - Agreed with: skipping a standalone `req.ip` test, since the real check belongs on the deployed URL.
+  - Kept: the `.code0/` note is committed; it is small and shows the tool's trail. Decide before submission whether to keep or delete it.
+  - Process rule adopted: work on a throwaway branch and read `git diff main` after each Code0 run, because this run committed to `main` unprompted.
+- **Outcome:** Low value for this task. The checks it ran had already passed, the one new fact (`scannerRules: 5` through the built entry) was independently reproduced in a minute, and its remaining attempts did not settle any open spike. The useful findings were about the tool itself: it commits to the current branch under my identity, it works within a small free-tier request budget, and its repository index and graph views were empty. Its permission gate did stop two commands I would have wanted to review.
+
+---
+
+## Entry 3: Dependency graph and function inventory (after the blueprint API slice)
+
+- **Date / hour:** 2026-12-11, day 1, hour ~5
+- **Task:** Get an independent map of modules, functions and their callers once the first API slice existed, to spot dead code and layering mistakes.
+- **Files / packages in scope:** whole working tree, including uncommitted work
+- **What I asked:** "Create graph and functions for the current codebase."
+- **What it returned (summary of the pasted output):**
+  - Its graph tool again reported the repo as "not an indexed repository", so it built the map with `find` and `grep` over the checkout.
+  - A package table (scanner has no workspace deps; server depends on scanner; client depends on neither; `api/index.js` imports compiled `server/dist`).
+  - Import edges inside `server/src` following routes → controllers → services → models, and a function list with file:line and callers.
+  - Gaps: `tokenMatches` has no caller yet; `hasBlocking` and `disconnectDb` are used only by tests; the client doesn't import the scanner yet.
+  - Used 47 of its 50 free daily model requests by the end of this run.
+- **What I verified, and how:**
+  - `grep -rn "@repodb/scanner" server/src`: only `routes/health.ts` (RULES) and `services/blueprints.ts` (`scan`).
+  - `grep -rnw "tokenMatches|hasBlocking|disconnectDb"` over `server/src`, `packages/scanner/src` and `client/src`: no callers outside their definitions (tests aside).
+  - `grep -n "^import"` on `schemas.ts` and `services/blueprints.ts`, and spot-checked its line numbers for `scan`, `shannonEntropy`, `RULES` and the four capability functions.
+- **Claims, checked:**
+  | Claim | Verdict |
+  |---|---|
+  | Layering routes → controllers → services → models, no controller touches a model | Correct |
+  | `client/` imports nothing from server or scanner | Correct |
+  | `tokenMatches` has no caller yet | Correct (it is for the owner-only routes in the next slice) |
+  | `hasBlocking`, `disconnectDb` are test-only | Correct. `hasBlocking` is meant for the client's pre-save warning; `disconnectDb` is test teardown |
+  | `RULES` is imported by `services/blueprints.ts` | **Incorrect**: the service imports only `scan`; `RULES` is used only by the health route |
+  | Edge list for `schemas.ts` | **Incomplete**: omits `schemas.ts → limits.ts` (MAX_CHARS, MAX_REVISIONS) |
+  | Edge list for `services/blueprints.ts` | **Incomplete**: omits `mongoose.trusted`, the one non-obvious dependency (it exists because of the global `sanitizeFilter`, DESIGN D31) |
+  | Function line numbers | Correct for every one I spot-checked |
+- **What I changed or rejected, and why:** No code changes. The dead-code flags are expected at this point and will be resolved by the next slices; I noted to re-check that `tokenMatches` gets a caller and `hasBlocking` gets used by the client. Rejected its hedge that `tokenMatches` is "called by middleware for auth (per README)", which it then contradicted itself; nothing in the code calls it yet.
+- **Outcome:** A usable map, produced in about 3 minutes, that matched the code apart from one wrong edge and two omissions. It is a text reconstruction from `grep`, not output from its graph feature (the repo was never indexed), so it carries the same limits as reading the imports by hand. Its unused-function list is the most useful part, and is worth re-running before submission to catch real dead code.
 
 ---
 

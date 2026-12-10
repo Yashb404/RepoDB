@@ -1,0 +1,49 @@
+import { z } from 'zod';
+import { MAX_CHARS, MAX_REVISIONS } from './limits.js';
+
+// Request schemas. Every one is strict: unknown keys are rejected, and every field must be a
+// plain string/enum, so an operator object like {"$gt": ""} can never reach a Mongo query.
+
+const HOUR = 3600 * 1000;
+export const EXPIRY_MS = { '1h': HOUR, '24h': 24 * HOUR, '7d': 7 * 24 * HOUR, '30d': 30 * 24 * HOUR } as const;
+
+const sqlText = (max: number) => z.string().max(max).default('');
+
+export const CreateBlueprintBody = z.strictObject({
+  title: z.string().trim().min(1).max(MAX_CHARS.title).default('Untitled'),
+  schemaSql: sqlText(MAX_CHARS.schemaSql),
+  seedSql: sqlText(MAX_CHARS.seedSql),
+  querySql: sqlText(MAX_CHARS.querySql),
+  message: z.string().trim().max(MAX_CHARS.message).default(''),
+  expiry: z.enum(['1h', '24h', '7d', '30d']).default('7d'),
+});
+export type CreateBlueprintInput = z.output<typeof CreateBlueprintBody>;
+
+export const AddRevisionBody = z.strictObject({
+  schemaSql: sqlText(MAX_CHARS.schemaSql),
+  seedSql: sqlText(MAX_CHARS.seedSql),
+  querySql: sqlText(MAX_CHARS.querySql),
+  message: z.string().trim().max(MAX_CHARS.message).default(''),
+});
+export type AddRevisionInput = z.output<typeof AddRevisionBody>;
+
+export const ForkBody = z.strictObject({
+  rev: z.number().int().min(1).max(MAX_REVISIONS).optional(),
+  expiry: z.enum(['1h', '24h', '7d', '30d']).default('7d'),
+});
+
+// ?rev=N must be a single string of digits (Express gives an array for ?rev=1&rev=2).
+export const GetBlueprintQuery = z.strictObject({
+  rev: z
+    .string()
+    .regex(/^\d{1,3}$/)
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(MAX_REVISIONS))
+    .optional(),
+});
+
+const SLUG = /^[A-Za-z0-9_-]{21}$/;
+/** A slug that can't exist is simply "not found"; we don't tell callers what a valid slug looks like. */
+export function isSlug(value: unknown): value is string {
+  return typeof value === 'string' && SLUG.test(value);
+}

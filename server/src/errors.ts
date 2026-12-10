@@ -29,3 +29,8 @@ export class AppError extends Error {
     return ERROR_STATUS[this.code];
   }
 }
+
+/** One shared 404 for unknown, malformed, expired and deleted resources, so they are indistinguishable. */
+export function notFound(): AppError {
+  return new AppError('NOT_FOUND', 'Not found');
+}

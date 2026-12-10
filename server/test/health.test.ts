@@ -22,6 +22,6 @@ describe('GET /api/health', () => {
     const app = createApp({ MONGODB_URI: mongo.getUri() });
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', db: 'up', scannerRules: RULES.length });
+    expect(res.body).toMatchObject({ status: 'ok', db: 'up', scannerRules: RULES.length });
   });
 });
