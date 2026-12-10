@@ -2,7 +2,7 @@
 
 **Postgres sandboxes that run in your browser tab, with links you can share, fork and version like a GitHub repo.**
 
-> Status: **planning / pre-implementation.** This README is the build plan; sections marked _coming_ get filled in as each milestone lands.
+> Status: **M0 in progress** (skeleton builds and tests locally; deploy not yet verified). This README is the build plan; sections marked _coming_ get filled in as each milestone lands.
 
 ---
 

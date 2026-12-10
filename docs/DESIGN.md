@@ -19,7 +19,7 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | D11 | Merge = **Proposals**, accept replaces the head with the fork's snapshot as a new revision | 3-way diff3 merge | 3-way merge with conflict UI is a 6h+, fragile feature; accept-replace covers the main workflow. Proposal stores a SQL snapshot so deleting the fork doesn't break it. |
 | D12 | Proposal accept: atomic `findOneAndUpdate({status:'open'} → 'accepted')` **before** allocating the revision | Check-then-act | A double-click or two tabs cannot create two revisions |
 | D13 | Rate-limit store in MongoDB, fixed buckets: key `${limiter}:${ip}:${floor(now/windowMs)}`, unique `key`, atomic upsert (`$inc count`, `$setOnInsert resetAt`), one retry on first-hit E11000, TTL on `resetAt` for lazy cleanup | In-memory store; Redis | Serverless instances don't share memory; Redis is another service. The bucket number in the key means correctness never depends on TTL timing. |
-| D14 | One Vercel project, same origin: static `client/dist` + `api/index.ts` re-exporting Express; `/api/(.*)` rewrite before the SPA fallback | Two projects + CORS | No CORS, simpler CSP (`connect-src 'self'`) |
+| D14 | One Vercel project, same origin: static `client/dist` + `api/index.js` exporting the Express app built from `server/dist` (see D23); `/api/(.*)` rewrite before the SPA fallback | Two projects + CORS | No CORS, simpler CSP (`connect-src 'self'`) |
 | D15 | Page CSP lives in `vercel.json` headers; helmet covers API responses | helmet only | The CDN serves the SPA HTML, not Express |
 | D16 | CSP `style-src 'self' 'unsafe-inline'` | Nonces/hashes | CodeMirror 6 injects styles at runtime; static CDN HTML cannot carry per-request nonces without Edge Middleware. Script, worker and connect stay strict. Risk: CSS injection only, no script execution. |
 | D17 | Vite: `optimizeDeps.exclude: ['@electric-sql/pglite']`, `worker.format: 'es'` | Defaults | Pre-bundling breaks PGlite's WASM asset loading; the default `iife` worker format breaks it in production builds. Verified with `vite build && vite preview` as soon as the Worker lands. |
@@ -30,6 +30,9 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | D22 | Pin TypeScript 6.0.3, not the latest 7.x | TS 7 (native compiler) | typescript-eslint 8.75 declares peer `typescript >=4.8.4 <6.1.0`; upgrade once lint tooling supports 7 |
 | D23 | Vercel function (`api/index.js`) imports the **compiled** server (`server/dist`); workspace packages export `dist` | Let Vercel compile TS source | One deterministic build (`tsc -b`) for local, CI and Vercel; no reliance on how the Vercel builder resolves `.js`→`.ts` imports across workspaces |
 | D24 | `createApp(config)` builds the app without listening or connecting; `server/src/index.ts` (local) and `api/index.js` (Vercel) are thin entries | One file that does everything | Tests and Vercel import the same app; no port binding in tests |
+| D25 | ESLint `no-restricted-imports` forbids `client/` from importing `server/` code | Rely on discipline | The client tsconfig doesn't stop `../../server/src/...` imports; the lint rule makes the layering enforced, not assumed |
+| D26 | Scanner rules: BLOCK `aws-access-key-id`, `private-key`, `credential-uri`; WARN `jwt`, `high-entropy-token` (generic: fires only if no specific rule hit that line, so a JWT isn't reported twice) | Port gitleaks/trufflehog rule sets | 5 rules I can explain and test; the scanner is a guardrail, not DLP |
+| D27 | High-entropy rule: token ≥ 32 chars of base64 alphabet, not hex/UUID, mixes lower+upper+digit, Shannon entropy ≥ 4.0 bits/char | Entropy only; higher threshold | **Measured** (10,000 random 32-char base64url tokens): min 4.02, p1 4.22, median 4.56, 0 below 4.0. **But** long camelCase identifiers with a digit score 4.10–4.52, so they get flagged. Accepted because the rule is WARN-only and SQL identifiers are usually snake_case (flagged: 0 of 1,000 realistic seed rows). Listed as a known limitation. |
 
 ## Failure modes
 
@@ -53,3 +56,13 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 - [ ] Whether `worker-src blob:` is actually needed by the production build; drop it if not
 - [ ] PGlite exact version, its asset loading under the production CSP
 - [ ] "I found no…" related-work claim re-checked before submission
+
+## Mutation checks (deliberate breaks → the test that must fail)
+
+| Break | Caught by | Last run |
+|---|---|---|
+| Remove `req.headers.authorization` from log redaction | `http-contract › never writes the Authorization header to the logs` | 2026-12-11 ✔ |
+| Remove `immutable: true` from `blueprints.expiresAt` | `models › expiresAt cannot be changed after creation` | 2026-12-11 ✔ |
+| Drop `unique` from `revisions {blueprintId, rev}` | `models › revisions index` + `duplicate revision number` | 2026-12-11 ✔ |
+| Trust a client-supplied `X-Request-Id` | `http-contract › ignores a client-supplied request id` | 2026-12-11 ✔ |
+| Remove `helmet()` | `http-contract › sets helmet headers` | 2026-12-11 ✔ |

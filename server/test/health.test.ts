@@ -1,3 +1,4 @@
+import { RULES } from '@repodb/scanner';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -21,6 +22,6 @@ describe('GET /api/health', () => {
     const app = createApp({ MONGODB_URI: mongo.getUri() });
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', db: 'up', scannerRules: 0 });
+    expect(res.body).toEqual({ status: 'ok', db: 'up', scannerRules: RULES.length });
   });
 });

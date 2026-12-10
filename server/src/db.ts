@@ -1,5 +1,10 @@
 import mongoose from 'mongoose';
 
+// Defence in depth against NoSQL operator injection: if an object like {"$gt": ""} ever reaches
+// a query filter, Mongoose wraps it in $eq so it is compared literally. Zod validation is the first line.
+mongoose.set('sanitizeFilter', true);
+mongoose.set('strictQuery', true);
+
 // On serverless, one module instance can serve many requests. Cache the connection
 // promise so we connect once per instance, and clear it on failure so the next request retries.
 let connecting: Promise<typeof mongoose> | null = null;
