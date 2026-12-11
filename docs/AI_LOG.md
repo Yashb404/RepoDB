@@ -114,7 +114,7 @@ One entry per real development activity. Fill in each field from what actually h
 - **Outcome:** A reliable re-run of checks that were already green, plus useful confirmation that the permission layer worked: it ran only allow-listed commands and made no code changes. It found nothing new, and its report overstates its own contribution. Worth logging as a limitation: its summary needs checking against git and the code before it is trusted.
 
 ---
-
+![Graph generated](image.png)
 ## Entry N: <short task name>
 
 - **Date / hour:**
