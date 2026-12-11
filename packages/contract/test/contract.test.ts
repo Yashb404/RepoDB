@@ -23,6 +23,8 @@ describe('contract routes', () => {
       blueprintPath(slug, { tab: 'history' }),
       blueprintPath(slug, { tab: 'compare' }),
       blueprintPath(slug, { tab: 'compare', base: 1, head: 2 }),
+      blueprintPath(slug, { tab: 'proposals' }),
+      blueprintPath(slug, { tab: 'proposals', proposalNumber: 7 }),
       blueprintPath(slug, { tab: 'settings' }),
       blueprintPath(slug, { rev: 3 }),
       blueprintPath(slug, { tab: 'history', rev: 12 }),

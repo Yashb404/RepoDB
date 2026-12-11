@@ -1,4 +1,5 @@
 import type {
+  AcceptProposalResult,
   AddRevisionRequest,
   AddRevisionResult,
   AuthMe,
@@ -7,11 +8,17 @@ import type {
   BlueprintView,
   Created,
   CreateBlueprintRequest,
+  CreateProposalRequest,
+  CreateProposalResult,
+  DeclineProposalResult,
   Expiry,
   FieldWarning,
   ForkRequest,
   MyBlueprint,
   PatchBlueprintRequest,
+  ProposalDetail,
+  ProposalStatus,
+  ProposalSummary,
   RevisionList,
   RevisionSummary,
   SqlField,
@@ -21,15 +28,22 @@ import type { RunInput } from './runner/types';
 // Typed calls to the Express API, using shared wire types from @repodb/contract.
 
 export type {
+  AcceptProposalResult,
   AddRevisionResult,
   AuthMe,
   AuthUser,
   Author,
   BlueprintView as Blueprint,
   Created,
+  CreateProposalRequest,
+  CreateProposalResult,
+  DeclineProposalResult,
   Expiry,
   FieldWarning,
   MyBlueprint,
+  ProposalDetail,
+  ProposalStatus,
+  ProposalSummary,
   RevisionList,
   RevisionSummary,
   SqlField,
@@ -100,6 +114,25 @@ export function createApi(baseUrl = '') {
     logout: () => call<void>('POST', '/auth/logout'),
     myBlueprints: () => call<MyBlueprint[]>('GET', '/me/blueprints'),
     deleteAccount: () => call<void>('DELETE', '/me'),
+    propose: (parentSlug: string, token: string | null, body: CreateProposalRequest) =>
+      call<CreateProposalResult>('POST', `/blueprints/${parentSlug}/proposals`, { body, token }),
+    listProposals: (
+      parentSlug: string,
+      token: string | null,
+      options: { status?: 'open' | 'all' | undefined; from?: string | undefined } = {},
+    ) => {
+      const params = new URLSearchParams();
+      if (options.status) params.set('status', options.status);
+      if (options.from) params.set('from', options.from);
+      const qs = params.toString();
+      return call<ProposalSummary[]>('GET', `/blueprints/${parentSlug}/proposals${qs ? `?${qs}` : ''}`, { token });
+    },
+    getProposal: (parentSlug: string, num: number, token: string | null) =>
+      call<ProposalDetail>('GET', `/blueprints/${parentSlug}/proposals/${num}`, { token }),
+    acceptProposal: (parentSlug: string, num: number, token: string | null) =>
+      call<AcceptProposalResult>('POST', `/blueprints/${parentSlug}/proposals/${num}/accept`, { token }),
+    declineProposal: (parentSlug: string, num: number, token: string | null) =>
+      call<DeclineProposalResult>('POST', `/blueprints/${parentSlug}/proposals/${num}/decline`, { token }),
   };
 }
 

@@ -8,6 +8,8 @@ describe('parseRoute', () => {
     expect(parseRoute('/', '')).toEqual({ page: 'landing' });
     expect(parseRoute('/new', '')).toEqual({ page: 'playground', preset: null });
     expect(parseRoute('/new/', '?preset=window-ranking')).toEqual({ page: 'playground', preset: 'window-ranking' });
+    expect(parseRoute('/local', '')).toEqual({ page: 'local' });
+    expect(parseRoute('/local/', '')).toEqual({ page: 'local' });
     expect(parseRoute('/me', '')).toEqual({ page: 'dashboard' });
     expect(parseRoute('/me/', '')).toEqual({ page: 'dashboard' });
     expect(parseRoute('/settings', '')).toEqual({ page: 'account' });

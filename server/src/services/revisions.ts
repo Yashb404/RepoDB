@@ -25,20 +25,14 @@ const DEFAULTS: Options = { maxRetries: 25, readLatestRev: readLatestRevFromDb }
 const jitter = () => new Promise((resolve) => setTimeout(resolve, 5 + Math.random() * 15));
 
 /**
- * Gap-free revision numbers under concurrency, without a counter:
- *   read the highest rev -> insert rev+1 -> if another writer took that number (E11000 on the
- *   unique {blueprintId, rev} index), wait a little and try again -> then $max latestRev.
- * A counter incremented *before* the insert would burn a number every time the insert failed
- * afterwards (validation, crash), leaving permanent gaps. Here the unique index is the only truth.
+ * Gap-free revision allocator without auth: used by both addRevision and proposal accept.
  */
-export async function addRevision(
-  slug: string,
-  auth: OwnerAuth,
+export async function appendRevision(
+  blueprint: { _id: Types.ObjectId; slug: string; expiresAt: Date },
   input: AddRevisionInput,
   options: Partial<Options> = {},
 ): Promise<AddRevisionResult> {
   const { maxRetries, readLatestRev } = { ...DEFAULTS, ...options };
-  const blueprint = await loadOwnedBlueprint(slug, auth);
   const warnings = scanFields(input);
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -55,7 +49,20 @@ export async function addRevision(
     }
     // $max, not $set: a slower writer that finished later must not move latestRev backwards.
     await Blueprint.updateOne({ _id: blueprint._id }, { $max: { latestRev: rev } });
-    return { slug, rev, warnings };
+    return { slug: blueprint.slug, rev, warnings };
   }
   throw new AppError('CONFLICT', 'Too many simultaneous saves. Try again.');
+}
+
+/**
+ * Loads the owned blueprint and appends a new immutable revision.
+ */
+export async function addRevision(
+  slug: string,
+  auth: OwnerAuth,
+  input: AddRevisionInput,
+  options: Partial<Options> = {},
+): Promise<AddRevisionResult> {
+  const blueprint = await loadOwnedBlueprint(slug, auth);
+  return appendRevision(blueprint, input, options);
 }

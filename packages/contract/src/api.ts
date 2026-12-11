@@ -127,3 +127,50 @@ export interface ForkRequest {
 export interface PatchBlueprintRequest {
   showAuthor: boolean;
 }
+
+export type ProposalStatus = 'open' | 'accepted' | 'declined';
+
+export interface ProposalSummary {
+  number: number;
+  title: string;
+  status: ProposalStatus;
+  fromSlug: string;
+  fromRev: number;
+  baseRev: number;
+  acceptedRev: number | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface ProposalDetail extends ProposalSummary {
+  body: string;
+  schemaSql: string;
+  seedSql: string;
+  querySql: string;
+  warnings: FieldWarning[];
+  parentLatestRev: number;
+  revisionsSinceBase: number;
+}
+
+export interface CreateProposalRequest {
+  fromSlug: string;
+  fromRev?: number | undefined;
+  title: string;
+  body?: string | undefined;
+}
+
+export interface CreateProposalResult {
+  number: number;
+  status: 'open';
+}
+
+export interface AcceptProposalResult {
+  number: number;
+  status: 'accepted';
+  rev: number;
+}
+
+export interface DeclineProposalResult {
+  number: number;
+  status: 'declined';
+}

@@ -6,6 +6,7 @@ import type { OwnerAuth } from '../lib/auth.js';
 import { hashToken, newOwnerToken, newSlug, tokenMatches } from '../lib/capabilities.js';
 import { isDuplicateKey, notExpired } from '../lib/mongo.js';
 import { Blueprint } from '../models/blueprint.js';
+import { Proposal } from '../models/proposal.js';
 import { Revision } from '../models/revision.js';
 import { User } from '../models/user.js';
 import { EXPIRY_MS, type CreateBlueprintInput } from '../schemas.js';
@@ -147,11 +148,12 @@ export async function listRevisions(slug: string): Promise<RevisionList> {
   };
 }
 
-/** Hard delete. Blueprint first: every read goes through it, so its revisions become unreachable at once. */
+/** Hard delete. Blueprint first: every read goes through it, so its revisions and proposals become unreachable at once. */
 export async function deleteBlueprint(slug: string, auth: OwnerAuth): Promise<void> {
   const blueprint = await loadOwnedBlueprint(slug, auth);
   await Blueprint.deleteOne({ _id: blueprint._id });
   await Revision.deleteMany({ blueprintId: blueprint._id });
+  await Proposal.deleteMany({ parentId: blueprint._id });
 }
 
 /** Copy one revision's SQL into a brand-new blueprint (rev 1, new token). The parent can be deleted later without affecting it. */

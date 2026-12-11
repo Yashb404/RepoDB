@@ -1,7 +1,11 @@
 import { describe, expect, inject, it } from 'vitest';
 import {
+  acceptProposal,
+  declineProposal,
   deleteBlueprint,
   forkBlueprint,
+  listProposals,
+  propose,
   regenerateKey,
   saveNewBlueprint,
   saveRevision,
@@ -97,5 +101,49 @@ describe('client core actions against real API', () => {
       expect(err).toBeInstanceOf(ApiError);
       expect((err as ApiError).code).toBe('NOT_FOUND');
     }
+  });
+
+  it('proposes, lists, accepts, declines, and surfaces proposal ApiError codes', async () => {
+    const api = createApi(inject('apiUrl'));
+    const parentStorage = createMemoryStorage();
+    const forkStorage = createMemoryStorage();
+
+    const parent = await saveNewBlueprint({ api, storage: parentStorage }, BASE_SQL, 'Parent', '7d');
+    const fork = await forkBlueprint(
+      { api, storage: forkStorage },
+      parent.slug,
+      1,
+      '7d',
+      'Parent',
+      { ...BASE_SQL, querySql: 'SELECT 99;' },
+    );
+
+    const p1 = await propose({ api, storage: forkStorage }, parent.slug, {
+      fromSlug: fork.slug,
+      title: 'Change query',
+      body: 'Details',
+    });
+    expect(p1).toEqual({ number: 1, status: 'open' });
+
+    const list = await listProposals({ api, storage: parentStorage }, parent.slug);
+    expect(list).toHaveLength(1);
+
+    const acc = await acceptProposal({ api, storage: parentStorage }, parent.slug, 1);
+    expect(acc).toEqual({ number: 1, status: 'accepted', rev: 2 });
+
+    // Re-accepting gives 409 CONFLICT
+    await expect(acceptProposal({ api, storage: parentStorage }, parent.slug, 1)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      status: 409,
+    });
+
+    // Propose rev 1 of fork (different from parent rev 2 now) and decline
+    const p2 = await propose({ api, storage: forkStorage }, parent.slug, {
+      fromSlug: fork.slug,
+      fromRev: 1,
+      title: 'Revert query',
+    });
+    const dec = await declineProposal({ api, storage: parentStorage }, parent.slug, p2.number);
+    expect(dec).toEqual({ number: 2, status: 'declined' });
   });
 });

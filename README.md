@@ -30,7 +30,7 @@ From there it works like a tiny GitHub for databases:
 **Privacy, stated plainly:**
 - **Execution is always local.** The server never runs SQL.
 - **Clicking Save uploads your SQL text** to the server so the link works for others.
-- **Local-only links** (planned) put the compressed SQL in the URL `#fragment`. Browsers don't send the fragment to servers, so nothing is uploaded.
+- **Local-only links** put the compressed SQL in the URL `#fragment`. Browsers don't send the fragment to servers, so nothing is uploaded.
 - Saved blueprints **expire** (1h / 24h / 7d / 30d, max 30d) and the owner can **delete them at any time**. Deletion is a hard delete.
 
 Collaboration is **asynchronous** (share → fork → propose → review). Real-time co-editing is out of scope.
@@ -63,13 +63,13 @@ Each milestone ships on its own and is tested and deployed before the next one s
 - [x] Strict production CSP verified end to end (blocks outbound `fetch` and inline scripts)
 
 ### M3: Proposals (merge, PR-style)
-- [ ] Fork owner opens a proposal back to the parent
-- [ ] Parent owner sees a diff against the current head, then accepts (the proposal becomes a new revision) or declines
-- [ ] A warning shows when the parent has moved on since the fork
+- [x] Fork owner opens a proposal back to the parent (`POST /api/blueprints/:slug/proposals`)
+- [x] Parent owner sees a diff against the current head, then accepts (the proposal becomes a new revision) or declines
+- [x] A warning shows when the parent has moved on since the fork
 
 ### M4: Extras (only if time allows)
-- [ ] Local-only links (`#fragment`, never uploaded, never auto-run)
-- [ ] Strict production CSP verified end to end (the page cannot make outbound requests)
+- [x] Local-only links (`#fragment`, never uploaded, never auto-run)
+- [x] Strict production CSP verified end to end (the page cannot make outbound requests)
 - [ ] Burn-after-N-opens links
 - [ ] Diff of the resulting database schemas, not just the SQL text
 
@@ -168,6 +168,7 @@ sequenceDiagram
 | `revisions` | `blueprintId`, `rev`, `schemaSql`, `seedSql`, `querySql`, `message`, `warnings[{rule, line}]`, `expiresAt` | unique `{blueprintId, rev}`; TTL `expiresAt` |
 | `users` | `githubId`, `login`, `name`, `avatarUrl`, `lastLoginAt`, `createdAt` | unique `githubId` |
 | `sessions` | `tokenHash`, `userId`, `expiresAt`, `createdAt` | unique `tokenHash`; `userId`; TTL `expiresAt` |
+| `proposals` | `parentId`, `number`, `fromSlug`, `fromRev`, `baseRev`, `title`, `body`, SQL snapshot, `status`, `acceptedRev`, `resolvedAt`, `expiresAt` | unique `{parentId, number}`; `{parentId, status, number}`; `{parentId, fromSlug, number}`; TTL `expiresAt` |
 | `ratelimits` | `key` (limiter:ip:time-bucket), `count`, `resetAt` | unique `key`; TTL `resetAt` |
 
 - **Expiry** is set at creation and never changes. Revisions and proposals copy it from their blueprint. MongoDB's TTL monitor deletes expired documents, but it can lag by about a minute, so **every read also filters `expiresAt > now`**.
@@ -189,6 +190,10 @@ All routes are under `/api`. The owner token goes in `Authorization: Bearer <tok
 | POST | `/blueprints/:slug/claim` | session + Bearer key | Atomically link an anonymous blueprint to your account |
 | POST | `/blueprints/:slug/key` | owner (key or session) | Regenerate owner key (invalidates old key immediately) |
 | DELETE | `/blueprints/:slug` | owner (key or session) | Hard delete |
+| POST | `/blueprints/:slug/proposals` | fork owner | Open a proposal (frozen SQL snapshot, max 50 open) |
+| GET | `/blueprints/:slug/proposals` | parent owner / `?from=` fork owner | List proposals (metadata only, max 100) |
+| GET | `/blueprints/:slug/proposals/:n` | parent owner / proposal fork owner | Proposal detail with SQL and `revisionsSinceBase` |
+| POST | `/blueprints/:slug/proposals/:n/accept` · `/decline` | parent owner | Atomically resolve a proposal (`accept` appends a revision) |
 | GET | `/auth/me` | – | `{ enabled, user }` |
 | GET | `/auth/github/start?returnTo=` | – | 302 to GitHub OAuth with PKCE S256 and `state` |
 | GET | `/auth/github/callback?code&state` | oauth cookie | Exchange code, upsert user, set session cookie |
@@ -239,6 +244,25 @@ sequenceDiagram
 - **Two-layer CSRF:** `SameSite=Lax` cookies plus `middleware/sameOrigin.ts` checking `Origin === APP_ORIGIN` (or `Sec-Fetch-Site: same-origin` when `Origin` is absent) on unsafe methods carrying the session cookie.
 - **Open-redirect protection:** `returnTo` is validated against a strict path allow-list (`isSafeReturnPath`) on both `start` and `callback`.
 - **Attribution & key regeneration:** `showAuthor` is off by default; owner keys can be regenerated at any time (old key fails immediately).
+- **Proposals:** Private to the parent owner and the proposing fork's owner; store a frozen SQL copy (surviving fork edits/deletion); and `accept` atomically flips `status: 'open' → 'accepted'` before appending the parent revision (reverting to `'open'` if revision allocation fails).
+
+```mermaid
+sequenceDiagram
+  participant F as Fork Owner
+  participant P1 as Parent Owner A
+  participant P2 as Parent Owner B
+  participant API as RepoDB API
+  participant DB as MongoDB
+  F->>API: POST /proposals {fromSlug, title}
+  API->>DB: insert frozen SQL copy (unique parentId+number)
+  par Concurrent accepts
+    P1->>API: POST /proposals/1/accept
+    P2->>API: POST /proposals/1/accept
+  end
+  API->>DB: findOneAndUpdate {number:1, status:'open'} -> 'accepted'
+  DB-->>P1: matched ✔ -> appendRevision()
+  DB-->>P2: null ✘ -> 409 CONFLICT
+```
 
 | Threat | Mitigation |
 |---|---|
@@ -329,6 +353,7 @@ npm run test:e2e            # browser tests against the production build and a r
 - **Sessions are fixed at 14 days**, not sliding.
 - **Signing out on one device does not end other sessions**; only deleting the account (`DELETE /api/me`) ends all sessions.
 - **An owner key shown once cannot be recovered**, only regenerated from Settings (which immediately invalidates the previous key).
+- **Long local-only links (> 8,000 characters)** may be truncated by chat apps or older proxies; the UI warns when a generated link exceeds 8,000 characters and suggests saving to the server instead.
 
 ## 12. Related work
 

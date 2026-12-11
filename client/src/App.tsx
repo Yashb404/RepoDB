@@ -30,7 +30,10 @@ export function App() {
     }
   }, [authError]);
 
-  const showEngine = route.page === 'playground' || (route.page === 'blueprint' && route.tab === 'sql');
+  const showEngine =
+    route.page === 'playground' ||
+    route.page === 'local' ||
+    (route.page === 'blueprint' && route.tab === 'sql');
   const currentPath = window.location.pathname + window.location.search;
 
   return (
@@ -53,7 +56,7 @@ export function App() {
       )}
 
       {route.page === 'landing' && <LandingPage />}
-      {(route.page === 'playground' || route.page === 'blueprint') && (
+      {(route.page === 'playground' || route.page === 'blueprint' || route.page === 'local') && (
         <Suspense fallback={<p className="label px-1 py-6">Loading workspace…</p>}>
           <WorkspaceShell route={route} flash={flash} onFlash={setFlash} onStatus={setEngineStatus} />
         </Suspense>

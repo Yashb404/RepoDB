@@ -1,13 +1,23 @@
 import type { Expiry } from '@repodb/contract';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { BlueprintBar } from '../components/BlueprintBar';
 import { CreatedDialog } from '../components/CreatedDialog';
 import { DiffView } from '../components/DiffView';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { Link } from '../components/Link';
+import { LocalLinkDialog } from '../components/LocalLinkDialog';
 import { Workspace } from '../components/Workspace';
 import type { Flash } from '../core/flash';
-import { useAuth, useBlueprint, useCompare, useRevisions } from '../core/hooks';
+import {
+  useAuth,
+  useBlueprint,
+  useCompare,
+  useOutgoingProposals,
+  useProposal,
+  useProposals,
+  useRevisions,
+} from '../core/hooks';
+import { pickInput } from '../core/input';
 import { blueprintPath, navigate, playgroundPath, type BlueprintTab } from '../core/route';
 import type { EngineApi } from '../core/runner/useEngine';
 import { timeUntil } from '../core/time';
@@ -33,27 +43,45 @@ type Props = {
   rev: number | null;
   base: number | null;
   head: number | null;
+  proposalNumber: number | null;
   engine: EngineApi;
   flash: Flash | null;
   onFlash: (flash: Flash | null) => void;
 };
 
-export function BlueprintPage({ slug, tab, rev, base, head, engine, flash, onFlash }: Props) {
+const STATUS_TONE = { open: 'accent', accepted: 'ok', declined: 'danger' } as const;
+
+export function BlueprintPage({ slug, tab, rev, base, head, proposalNumber, engine, flash, onFlash }: Props) {
   const { user } = useAuth();
   const { load, input, edit, discard, dirty, isOwner, hasLocalKey, showAuthor, busy, error, actions } = useBlueprint(slug, rev);
-  const { revList } = useRevisions(slug, tab === 'history');
+  const { revList } = useRevisions(slug, tab === 'history' || tab === 'sql');
   const compare = useCompare(slug, base, head);
+
+  const blueprint = load.state === 'ready' ? load.blueprint : null;
+  const parentHead = useMemo(() => (blueprint ? pickInput(blueprint) : null), [blueprint]);
+
+  const proposalsList = useProposals(slug, isOwner, blueprint?.ownedByYou ?? false);
+  const proposalDetail = useProposal(slug, tab === 'proposals' ? proposalNumber : null, isOwner, blueprint?.ownedByYou ?? false, parentHead);
+  const outgoing = useOutgoingProposals(slug, blueprint?.forkedFrom?.slug ?? null, isOwner, blueprint?.ownedByYou ?? false);
+
   const [forkExpiry, setForkExpiry] = useState<Expiry>('7d');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [localLinkOpen, setLocalLinkOpen] = useState(false);
   const [regenKey, setRegenKey] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
+
+  // Propose dialog state
+  const [proposeOpen, setProposeOpen] = useState(false);
+  const [propTitle, setPropTitle] = useState('');
+  const [propBody, setPropBody] = useState('');
+  const [propRev, setPropRev] = useState<number | null>(null);
+  const [acceptConfirmOpen, setAcceptConfirmOpen] = useState(false);
 
   if (load.state === 'missing') return <NotFound />;
   if (tab === 'compare' && compare.state === 'missing') return <NotFound />;
   if (load.state === 'failed') return <ErrorBanner error={load.error} />;
-  if (load.state === 'loading') return <p className="label px-1 py-6">Loading blueprint…</p>;
+  if (load.state === 'loading' || !blueprint) return <p className="label px-1 py-6">Loading blueprint…</p>;
 
-  const { blueprint } = load;
   const expiringSoon = new Date(blueprint.expiresAt).getTime() - now < 24 * 3600 * 1000;
 
   const handleSaveRevision = async (message: string) => {
@@ -83,11 +111,41 @@ export function BlueprintPage({ slug, tab, rev, base, head, engine, flash, onFla
     if (nextKey) setRegenKey(nextKey);
   };
 
+  const handlePropose = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await outgoing.propose({
+      title: propTitle.trim(),
+      body: propBody.trim(),
+      fromRev: propRev ?? blueprint.latestRev,
+    });
+    if (!res) return;
+    setProposeOpen(false);
+    setPropTitle('');
+    setPropBody('');
+  };
+
+  const handleAcceptProposal = async () => {
+    const res = await proposalDetail.accept();
+    if (!res) return;
+    setAcceptConfirmOpen(false);
+    navigate(blueprintPath(slug, res.rev));
+  };
+
   const tabItems = [
     { id: 'sql', label: 'SQL', href: blueprintPath(slug, rev ?? undefined, 'sql'), active: tab === 'sql' },
     { id: 'history', label: `History (${blueprint.latestRev})`, href: blueprintPath(slug, undefined, 'history'), active: tab === 'history' },
     { id: 'compare', label: 'Compare', href: blueprintPath(slug, undefined, 'compare'), active: tab === 'compare' },
-    ...(isOwner ? [{ id: 'settings', label: 'Settings', href: blueprintPath(slug, undefined, 'settings'), active: tab === 'settings' }] : []),
+    ...(isOwner
+      ? [
+          {
+            id: 'proposals',
+            label: proposalsList.openCount > 0 ? `Proposals (${proposalsList.openCount})` : 'Proposals',
+            href: blueprintPath(slug, undefined, 'proposals'),
+            active: tab === 'proposals',
+          },
+          { id: 'settings', label: 'Settings', href: blueprintPath(slug, undefined, 'settings'), active: tab === 'settings' },
+        ]
+      : []),
   ];
 
   return (
@@ -130,6 +188,18 @@ export function BlueprintPage({ slug, tab, rev, base, head, engine, flash, onFla
           }
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              {blueprint.forkedFrom && isOwner && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setPropRev(blueprint.latestRev);
+                    setProposeOpen(true);
+                  }}
+                >
+                  Propose changes to parent
+                </Button>
+              )}
               {user && (
                 <select
                   aria-label="Fork expiry"
@@ -146,6 +216,9 @@ export function BlueprintPage({ slug, tab, rev, base, head, engine, flash, onFla
               )}
               <Button variant="secondary" disabled={busy !== null} onClick={() => void handleFork()}>
                 {busy === 'fork' ? 'Forking…' : dirty ? 'Fork with my edits' : 'Fork'}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setLocalLinkOpen(true)}>
+                Copy local-only link
               </Button>
             </div>
           }
@@ -166,6 +239,20 @@ export function BlueprintPage({ slug, tab, rev, base, head, engine, flash, onFla
             onSaveRevision={(msg) => void handleSaveRevision(msg)}
             onDiscard={discard}
           />
+          {blueprint.forkedFrom && isOwner && outgoing.proposals && outgoing.proposals.length > 0 && (
+            <Card className="space-y-2 py-3">
+              <h3 className="text-xs font-semibold text-chalk">Your proposals to this parent</h3>
+              <div className="flex flex-wrap gap-3 text-xs">
+                {outgoing.proposals.map((p) => (
+                  <div key={p.number} className="flex items-center gap-2">
+                    <span className="font-code text-chalk-dim">#{p.number}</span>
+                    <span>{p.title}</span>
+                    <Badge tone={STATUS_TONE[p.status]}>{p.status}</Badge>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
           <Workspace input={input} onEdit={edit} engine={engine} />
         </>
       )}
@@ -270,6 +357,133 @@ export function BlueprintPage({ slug, tab, rev, base, head, engine, flash, onFla
         </section>
       )}
 
+      {tab === 'proposals' && !isOwner && (
+        <EmptyState title="Owner only" description="Only the owner of this blueprint can view incoming proposals." />
+      )}
+
+      {tab === 'proposals' && isOwner && proposalNumber === null && (
+        <section className="space-y-3">
+          {proposalsList.error && <ErrorBanner error={proposalsList.error} />}
+          {!proposalsList.proposals ? (
+            <p className="label py-4">Loading proposals…</p>
+          ) : proposalsList.proposals.length === 0 ? (
+            <EmptyState
+              title="No proposals yet"
+              description="When someone forks this blueprint and proposes changes, their proposals appear here."
+            />
+          ) : (
+            <div className="space-y-2">
+              {proposalsList.proposals.map((p) => (
+                <Card key={p.number} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-code text-xs text-chalk-dim">#{p.number}</span>
+                      <Link
+                        to={blueprintPath(slug, undefined, 'proposals', { proposalNumber: p.number })}
+                        className="text-sm font-medium text-chalk hover:text-signal-soft"
+                      >
+                        {p.title}
+                      </Link>
+                      <Badge tone={STATUS_TONE[p.status]}>{p.status}</Badge>
+                    </div>
+                    <p className="text-[11px] text-chalk-dim">
+                      from <code className="font-code">{p.fromSlug.slice(0, 8)}…</code> rev {p.fromRev} ·{' '}
+                      <RelativeTime iso={p.createdAt} />
+                    </p>
+                  </div>
+                  <Link to={blueprintPath(slug, undefined, 'proposals', { proposalNumber: p.number })}>
+                    <Button size="sm" variant="secondary">
+                      Review
+                    </Button>
+                  </Link>
+                </Card>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'proposals' && isOwner && proposalNumber !== null && (
+        <section className="space-y-4">
+          <Link to={blueprintPath(slug, undefined, 'proposals')} className="inline-block text-xs text-chalk-dim hover:text-chalk">
+            ← All proposals
+          </Link>
+          {proposalDetail.error && <ErrorBanner error={proposalDetail.error} />}
+          {!proposalDetail.detail ? (
+            <p className="label py-4">Loading proposal…</p>
+          ) : (
+            <>
+              <Card className="space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-base font-semibold text-chalk">
+                        #{proposalDetail.detail.number} {proposalDetail.detail.title}
+                      </h2>
+                      <Badge tone={STATUS_TONE[proposalDetail.detail.status]}>{proposalDetail.detail.status}</Badge>
+                    </div>
+                    <p className="text-xs text-chalk-dim">
+                      from <code className="font-code">{proposalDetail.detail.fromSlug}</code> rev {proposalDetail.detail.fromRev}
+                    </p>
+                  </div>
+                  {proposalDetail.detail.status === 'open' && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={proposalDetail.busy !== null}
+                        onClick={() => void proposalDetail.decline()}
+                      >
+                        {proposalDetail.busy === 'decline' ? 'Declining…' : 'Decline'}
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={proposalDetail.busy !== null}
+                        onClick={() => setAcceptConfirmOpen(true)}
+                      >
+                        Accept
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {proposalDetail.detail.body && <p className="text-xs leading-relaxed text-chalk">{proposalDetail.detail.body}</p>}
+
+                {proposalDetail.detail.revisionsSinceBase > 0 && proposalDetail.detail.status === 'open' && (
+                  <div role="alert" className="rounded-sm border border-signal-soft/40 bg-signal/10 px-3 py-2 text-xs text-signal-soft">
+                    The blueprint has {proposalDetail.detail.revisionsSinceBase} new revision
+                    {proposalDetail.detail.revisionsSinceBase === 1 ? '' : 's'} since this fork. Accepting replaces the current head with this proposal&apos;s SQL.
+                  </div>
+                )}
+              </Card>
+
+              {proposalDetail.diff && <DiffView diff={proposalDetail.diff} />}
+
+              <Dialog open={acceptConfirmOpen} onClose={() => setAcceptConfirmOpen(false)} title={`Accept proposal #${proposalDetail.detail.number}?`}>
+                <div className="space-y-4">
+                  <p className="text-xs text-chalk-dim">
+                    This appends a new revision to <strong>{blueprint.title}</strong> with this proposal&apos;s SQL.
+                  </p>
+                  <div className="flex justify-end gap-2">
+                    <Button variant="ghost" onClick={() => setAcceptConfirmOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="primary"
+                      disabled={proposalDetail.busy !== null}
+                      onClick={() => void handleAcceptProposal()}
+                    >
+                      {proposalDetail.busy === 'accept' ? 'Accepting…' : 'Confirm accept'}
+                    </Button>
+                  </div>
+                </div>
+              </Dialog>
+            </>
+          )}
+        </section>
+      )}
+
       {tab === 'settings' && !isOwner && (
         <Card className="space-y-3">
           <p className="text-xs text-chalk-dim">Only the owner can change settings for this blueprint.</p>
@@ -365,6 +579,63 @@ export function BlueprintPage({ slug, tab, rev, base, head, engine, flash, onFla
           </Dialog>
         </div>
       )}
+
+      <Dialog open={proposeOpen} onClose={() => setProposeOpen(false)} title="Propose changes to parent">
+        <form onSubmit={(e) => void handlePropose(e)} className="space-y-4">
+          <label className="block space-y-1 text-xs">
+            <span className="text-chalk-dim">Title</span>
+            <input
+              required
+              maxLength={100}
+              value={propTitle}
+              onChange={(e) => setPropTitle(e.target.value)}
+              className="w-full rounded-sm border border-rule bg-ink-950 px-3 py-2 text-xs text-chalk"
+            />
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="text-chalk-dim">Description (optional)</span>
+            <textarea
+              maxLength={2000}
+              rows={3}
+              value={propBody}
+              onChange={(e) => setPropBody(e.target.value)}
+              className="w-full rounded-sm border border-rule bg-ink-950 px-3 py-2 text-xs text-chalk"
+            />
+          </label>
+          {revList && (
+            <label className="block space-y-1 text-xs">
+              <span className="text-chalk-dim">Fork revision</span>
+              <select
+                value={propRev ?? blueprint.latestRev}
+                onChange={(e) => setPropRev(Number(e.target.value))}
+                className="w-full rounded-sm border border-rule bg-ink-950 px-2.5 py-1.5 text-xs text-chalk"
+              >
+                {revList.revisions.map((r) => (
+                  <option key={r.rev} value={r.rev}>
+                    rev {r.rev}{r.message ? ` — ${r.message}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {outgoing.error && <ErrorBanner error={outgoing.error} />}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setProposeOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={outgoing.busy || !propTitle.trim()}>
+              {outgoing.busy ? 'Submitting…' : 'Submit proposal'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <LocalLinkDialog
+        open={localLinkOpen}
+        onClose={() => setLocalLinkOpen(false)}
+        input={input}
+        title={blueprint.title}
+      />
     </div>
   );
 }

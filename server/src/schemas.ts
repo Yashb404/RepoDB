@@ -42,6 +42,19 @@ export const PatchBlueprintBody = z.strictObject({
   showAuthor: z.boolean(),
 });
 
+export const CreateProposalBody = z.strictObject({
+  fromSlug: z.string().regex(/^[A-Za-z0-9_-]{21}$/),
+  fromRev: z.number().int().min(1).max(MAX_REVISIONS).optional(),
+  title: z.string().trim().min(1).max(MAX_CHARS.title),
+  body: z.string().trim().max(MAX_CHARS.proposalBody).default(''),
+});
+export type CreateProposalInput = z.output<typeof CreateProposalBody>;
+
+export const ListProposalsQuery = z.strictObject({
+  status: z.enum(['open', 'all']).default('all'),
+  from: z.string().regex(/^[A-Za-z0-9_-]{21}$/).optional(),
+});
+
 // ?rev=N must be a single string of digits (Express gives an array for ?rev=1&rev=2).
 export const GetBlueprintQuery = z.strictObject({
   rev: z

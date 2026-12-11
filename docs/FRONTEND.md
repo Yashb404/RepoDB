@@ -10,9 +10,12 @@ All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`
 |---|---|---|
 | `/` | `landingPath` | Public landing page. Must **not** load PGlite or the Web Worker. |
 | `/new` (`?preset=<id>`) | `playgroundPath(preset?)` | Scratch SQL workspace with presets. |
+| `/local` (`#v1.<payload>`) | `localPath` | Decodes a local-only link from the URL `#fragment`; never uploads or auto-runs SQL. |
 | `/b/:slug` (`?rev=N`) | `blueprintPath(slug, rev, 'sql')` | Blueprint SQL tab (view/run, owner save revision, fork). |
 | `/b/:slug/history` | `blueprintPath(slug, undefined, 'history')` | Revision commit list. |
 | `/b/:slug/compare?base=&head=` | `blueprintPath(slug, undefined, 'compare', { base, head })` | Line diff between any two revisions. |
+| `/b/:slug/proposals` | `blueprintPath(slug, undefined, 'proposals')` | Owner-only list of incoming proposals. |
+| `/b/:slug/proposals/:n` | `blueprintPath(slug, undefined, 'proposals', { proposalNumber })` | Proposal detail, diff against parent head, accept/decline. |
 | `/b/:slug/settings` | `blueprintPath(slug, undefined, 'settings')` | Owner-only settings (sharing, key regen, claim, attribution, delete). |
 | `/me` | `dashboardPath` | User dashboard (signed in) or localStorage list + sign-in CTA (signed out). |
 | `/settings` | `accountPath` | Account profile, sign-out, and account deletion. |
@@ -36,6 +39,9 @@ All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`
 - `useBlueprint(slug, rev)` — Loads a blueprint, tracks dirty SQL state, ownership (`localKey || ownedByYou`), busy state, `ApiError`, and exposes `actions`: `saveRevision`, `fork`, `remove`, `linkToAccount`, `regenerateKey`, `forgetLocalKey`, `setAttribution`.
 - `useRevisions(slug, enabled)` — Fetches `GET /api/blueprints/:slug/revisions` metadata (`{ revList }`).
 - `useCompare(slug, base, head)` — Fetches both revisions in parallel and returns `{ state: 'loading'|'single'|'missing'|'failed'|'ready', base, head, diff: InputDiff, revisions }`. `InputDiff` contains `{ added, removed, fields: FieldDiff[] }`, where each `FieldDiff` has `{ field, added, removed, hunks }` and each hunk line has `{ kind: 'add'|'del'|'ctx', text, oldNo, newNo }`.
+- `useProposals(slug, isOwner, ownedByYou)` — Loads incoming proposals for a blueprint owner (`{ proposals, openCount, error, reload }`).
+- `useProposal(slug, proposalNumber, isOwner, ownedByYou, parentHead)` — Loads proposal detail, computes `diffInputs(parentHead, detail)`, and exposes `accept()` / `decline()`.
+- `useOutgoingProposals(forkSlug, parentSlug, isForkOwner, forkOwnedByYou)` — Loads proposals sent from a fork to its parent and exposes `propose()`.
 - `useMyBlueprints()` — Returns `{ enabled, authLoading, user, serverList, localEntries, unlinked, error, claimStatus, claiming, linkAll, reload }`.
 - `usePlaygroundSave()` — Returns `{ saving, error, clearError, save }` for creating a new blueprint from `/new`.
 - `useAccount()` — Returns `{ enabled, loading, user, count, busy, error, signOut, deleteAccount, refreshAuth }`.
@@ -53,6 +59,10 @@ Every action takes `ctx: { api: ApiClient, storage?: StorageLike }` plus argumen
 - `setAttribution(ctx, slug, showAuthor): Promise<{ slug: string; showAuthor: boolean }>` — Toggles public `@login` display.
 - `signOut(ctx): Promise<void>` — Calls `POST /api/auth/logout`.
 - `deleteAccount(ctx): Promise<void>` — Calls `DELETE /api/me`.
+
+### Local-only link helpers (`client/src/core/localLink.ts`)
+- `encodeLocalLink(input, title): Promise<string>` — Refuses BLOCK secrets (`ApiError` 422), compresses `{ t, s, d, q }` with `CompressionStream('deflate-raw')`, and returns `v1.<base64url>`.
+- `decodeLocalLink(fragment): Promise<DecodeLocalLinkResult>` — Stream-decompresses with `DecompressionStream('deflate-raw')`, aborts at `LOCAL_LINK_MAX_BYTES`, validates strict 4-key schema + `MAX_CHARS`, and returns `{ ok: true, title, input, warnings }` or `{ ok: false, reason }`.
 
 ## 4. Hard constraints
 

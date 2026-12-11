@@ -1,5 +1,6 @@
 import type { Expiry } from '@repodb/contract';
 import { useMemo, useState } from 'react';
+import { LocalLinkDialog } from '../components/LocalLinkDialog';
 import { Notice } from '../components/Notice';
 import { PresetStrip } from '../components/PresetStrip';
 import { SaveDialog } from '../components/SaveDialog';
@@ -28,6 +29,7 @@ export function PlaygroundPage({ preset: initialPresetId, engine, flash, onFlash
   const [presetId, setPresetId] = useState<string | null>(initialPreset.id);
   const [replaced, setReplaced] = useState<Replaced | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [localLinkOpen, setLocalLinkOpen] = useState(false);
   const { saving, error: saveError, clearError, save } = usePlaygroundSave();
 
   const loaded = PRESETS.find((p) => p.id === presetId);
@@ -71,19 +73,35 @@ export function PlaygroundPage({ preset: initialPresetId, engine, flash, onFlash
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[12px] text-chalk-dim">Scratch workspace. Nothing is uploaded until you save.</p>
-        <button
-          type="button"
-          onClick={() => {
-            clearError();
-            setSaveOpen(true);
-          }}
-          className="label border border-signal px-4 py-2 text-signal-soft transition-colors hover:bg-signal/15"
-        >
-          Save &amp; share
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setLocalLinkOpen(true)}
+            className="label border border-rule px-4 py-2 text-chalk-dim transition-colors hover:border-chalk-faint hover:text-chalk"
+          >
+            Copy local-only link
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              clearError();
+              setSaveOpen(true);
+            }}
+            className="label border border-signal px-4 py-2 text-signal-soft transition-colors hover:bg-signal/15"
+          >
+            Save &amp; share
+          </button>
+        </div>
       </div>
 
       <Workspace input={input} onEdit={edit} engine={engine} />
+
+      <LocalLinkDialog
+        open={localLinkOpen}
+        onClose={() => setLocalLinkOpen(false)}
+        input={input}
+        title={!edited && loaded ? loaded.title : 'Untitled'}
+      />
 
       {saveOpen && (
         <SaveDialog

@@ -3,19 +3,29 @@ import {
   blueprintPath as contractBlueprintPath,
   dashboardPath,
   landingPath,
+  localPath,
   playgroundPath,
   type BlueprintTab,
 } from '@repodb/contract';
 import { useMemo, useSyncExternalStore } from 'react';
 
-export { accountPath, dashboardPath, landingPath, playgroundPath, type BlueprintTab };
+export { accountPath, dashboardPath, landingPath, localPath, playgroundPath, type BlueprintTab };
 
 export type Route =
   | { page: 'landing' }
   | { page: 'playground'; preset: string | null }
-  | { page: 'blueprint'; slug: string; tab: BlueprintTab; rev: number | null; base?: number | null; head?: number | null }
+  | {
+      page: 'blueprint';
+      slug: string;
+      tab: BlueprintTab;
+      rev: number | null;
+      base?: number | null;
+      head?: number | null;
+      proposalNumber?: number | null;
+    }
   | { page: 'dashboard' }
   | { page: 'account' }
+  | { page: 'local' }
   | { page: 'missing' };
 
 type RouteMatcher = {
@@ -31,6 +41,7 @@ function parsePosInt(params: URLSearchParams, name: string): number | null {
 const ROUTES: RouteMatcher[] = [
   { pattern: /^\/$/, build: () => ({ page: 'landing' }) },
   { pattern: /^\/new\/?$/, build: (_m, params) => ({ page: 'playground', preset: params.get('preset') }) },
+  { pattern: /^\/local\/?$/, build: () => ({ page: 'local' }) },
   { pattern: /^\/me\/?$/, build: () => ({ page: 'dashboard' }) },
   { pattern: /^\/settings\/?$/, build: () => ({ page: 'account' }) },
   {
@@ -42,6 +53,16 @@ const ROUTES: RouteMatcher[] = [
       rev: null,
       base: parsePosInt(params, 'base'),
       head: parsePosInt(params, 'head'),
+    }),
+  },
+  {
+    pattern: /^\/b\/([A-Za-z0-9_-]{21})\/proposals(?:\/([1-9]\d{0,2}))?\/?$/,
+    build: (match) => ({
+      page: 'blueprint',
+      slug: match[1]!,
+      tab: 'proposals',
+      rev: null,
+      proposalNumber: match[2] ? Number(match[2]) : null,
     }),
   },
   {
@@ -68,9 +89,9 @@ export function blueprintPath(
   slug: string,
   rev?: number | null,
   tab: BlueprintTab = 'sql',
-  compare?: { base?: number | null; head?: number | null },
+  options?: { base?: number | null; head?: number | null; proposalNumber?: number | null },
 ): string {
-  return contractBlueprintPath(slug, { rev, tab, ...compare });
+  return contractBlueprintPath(slug, { rev, tab, ...options });
 }
 
 export function navigate(path: string): void {

@@ -17,6 +17,7 @@ const server = createApp(
   },
   {
     logger: pino({ level: 'warn' }),
+    rateLimits: { read: { limit: 3000, windowMs: 10 * 60_000 }, write: { limit: 300, windowMs: 10 * 60_000 } },
     github: { authorizeUrl: fake.authorizeUrl, tokenUrl: fake.tokenUrl, apiUrl: fake.apiUrl },
   },
 ).listen(port, () => {
