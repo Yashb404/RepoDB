@@ -103,7 +103,7 @@ describe('GET /api/blueprints/:slug', () => {
     const { body: created } = await create();
     const res = await request(app()).get(`/api/blueprints/${created.slug}`);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ slug: created.slug, title: valid.title, rev: 1, latestRev: 1, forkCount: 0, forkedFrom: null, ...valid });
+    expect(res.body).toMatchObject({ slug: created.slug, rev: 1, latestRev: 1, forkCount: 0, forkedFrom: null, ...valid });
     expect(JSON.stringify(res.body)).not.toMatch(/ownerToken|ownerTokenHash/);
     expect(JSON.stringify(res.body)).not.toContain(created.ownerToken);
   });

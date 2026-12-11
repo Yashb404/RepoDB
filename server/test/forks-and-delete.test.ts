@@ -16,7 +16,7 @@ afterAll(stopDb);
 beforeEach(clearDb);
 
 const fork = (slug: string, body: object = {}) => request(app).post(`/api/blueprints/${slug}/forks`).send(body);
-const del = (slug: string, headers: object) => request(app).delete(`/api/blueprints/${slug}`).set(headers);
+const del = (slug: string, headers: Record<string, string>) => request(app).delete(`/api/blueprints/${slug}`).set(headers);
 
 describe('POST /api/blueprints/:slug/forks', () => {
   it('copies the latest revision into a new blueprint with its own token and records the origin', async () => {

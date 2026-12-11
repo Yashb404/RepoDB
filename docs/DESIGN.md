@@ -57,6 +57,7 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | D49 | Fork with unsaved edits = fork the shown revision, then save the edits as revision 2 of the fork with the new token | Fork only the stored revision (edits lost); a create endpoint that takes `forkedFrom` | Matches GitHub's fork-then-commit, keeps the API unchanged, and keeps the parent snapshot honest. The edits are scanned *before* forking, so a refused edit can't leave a half-done fork. |
 | D50 | The client runs the same scanner before upload and disables Save on a BLOCK finding; the server still enforces | Server-only | The user hears about a secret before it leaves the browser. The client check is a convenience, the server's 422 is the guarantee. |
 | D51 | E2E tests run against `vite preview` proxying `/api` to the real Express app on a real mongod (`server/test/e2e-server.ts`) | Mock the API in the browser | No mocks, and it exercises the production client build, the proxy and the real database in one go |
+| D52 | Production CSP in `client/csp.ts` (shared by `vite preview` and `vercel.json`) omits `'unsafe-eval'` and `worker-src blob:`, allows `font-src 'self' data:` for Vite-inlined font subsets, and keeps `style-src 'self' 'unsafe-inline'` | Add `'unsafe-eval'` for PGlite's build warning, or nonces for styles | Verified experimentally under `vite preview`: all 3 presets, Stop, save, open, and fork run with zero CSP violations without `'unsafe-eval'` or `blob:` workers. Static CDN HTML cannot carry per-request nonces, so CodeMirror's runtime `<style>` injection requires `'unsafe-inline'` on `style-src`. |
 
 ## Failure modes
 
@@ -73,14 +74,14 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | Cold start on Vercel | First request slow | Connection promise cached at module scope |
 
 ## Open items to verify (VERIFY BEFORE USE)
-- [ ] PGlite's bundle contains direct `eval` calls (Vite build warning). Check whether they run at runtime under a CSP without `'unsafe-eval'` before shipping the M4 CSP. Test: production build + CSP header + the existing E2E suite.
+- [x] PGlite's bundle contains direct `eval` calls (Vite build warning). Verified 2026-12-11: production build + CSP header without `'unsafe-eval'` runs all 3 presets, Stop, save, open, and fork with zero `securitypolicyviolation` events (`client/e2e/csp.spec.ts`).
 
 - [x] Vercel `/api/(.*)` rewrite keeps the original path for Express routing. Verified 2026-12-11: unknown `/api/nope` returns our 404 shape; `/api/blueprints/:slug` routes correctly.
 - [x] `req.ip` on Vercel with `trust proxy = 1`. Verified 2026-12-11: equal to the caller's public IP (checked against api.ipify.org at the same moment). Temporary probe removed.
 - [x] Workspace package (`packages/scanner`) bundles into the Vercel function. Verified: live `/api/health` reports `scannerRules: 5`.
 - [x] Deep SPA route `/b/test` serves `index.html`. Verified: 200 `text/html`.
-- [ ] Whether `worker-src blob:` is actually needed by the production build; drop it if not
-- [ ] PGlite asset loading under the production CSP. (Version pinned: 0.6.3, which reports Postgres 19.0. Asset loading verified under `vite preview` without CSP by the E2E suite.)
+- [x] `worker-src blob:` is not needed by the production build; `worker-src 'self'` passes all E2E tests with zero violations.
+- [x] PGlite asset loading under the production CSP (`font-src 'self' data:` needed for Vite-inlined woff2 font subsets; `.wasm` and `.data` load under `'self'`). Verified 2026-12-11 via `client/e2e/csp.spec.ts`.
 - [ ] "I found no…" related-work claim re-checked before submission
 
 ## Mutation checks (deliberate breaks → the test that must fail)
@@ -114,3 +115,4 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | Client scanner returns no findings | E2E `the scanner blocks a secret before it is uploaded` | 2026-12-11 ✔ |
 | Owner controls shown to everyone | E2E `save shows the link and owner token once…` (stranger sees no Delete) | 2026-12-11 ✔ |
 | Fork drops unsaved edits | E2E `anyone can fork; edits … become revision 2` | 2026-12-11 ✔ |
+| Relax `connect-src` from `'self'` to `*` (removing `connect-src` alone falls back to `default-src 'self'`) | E2E `csp › blocks outbound fetch with connect-src` | 2026-12-11 ✔ |

@@ -1,5 +1,7 @@
 # RepoDB
 
+[![CI](https://github.com/yashb404/repodb/actions/workflows/ci.yml/badge.svg)](https://github.com/yashb404/repodb/actions/workflows/ci.yml)
+
 **Postgres sandboxes that run in your browser tab, with links you can share, fork and version like a GitHub repo.**
 
 > Status: **M1 in progress.** M0 is deployed at https://repodb-tau.vercel.app; the in-tab runner, presets, and saving, opening, revising, forking and deleting blueprints all work end to end in the UI. This README is the build plan; sections marked _coming_ get filled in as each milestone lands.

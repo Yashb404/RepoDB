@@ -8,3 +8,6 @@ coverage/
 *.tsbuildinfo
 playwright-report/
 test-results/
+
+# Private implementation prompts (not part of the submission)
+.agent-plans/

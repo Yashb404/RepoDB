@@ -26,6 +26,11 @@ jobs:
       - run: npm test
       - run: npm run build
       # End-to-end: the production client build in real Chromium (Worker + WASM loading).
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-1.65.2
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: npm audit --omit=dev --audit-level=high

@@ -15,7 +15,7 @@
     "dev": "tsc -b packages/scanner && concurrently -n api,web \"npm run dev -w server\" \"npm run dev -w client\"",
     "lint": "eslint .",
     "test": "tsc -b packages/scanner && vitest run",
-    "typecheck": "tsc -b packages/scanner server && tsc -p client --noEmit",
+    "typecheck": "tsc -b packages/scanner server && tsc -p server/tsconfig.test.json && tsc -p client --noEmit",
     "test:e2e": "playwright test -c client/playwright.config.ts"
   },
   "devDependencies": {

@@ -17,7 +17,7 @@ afterAll(stopDb);
 beforeEach(clearDb);
 
 const v2 = { ...SQL, querySql: 'SELECT count(*) FROM t;', message: 'count rows' };
-const post = (slug: string, headers: object, body: object = v2) => request(app).post(`/api/blueprints/${slug}/revisions`).set(headers).send(body);
+const post = (slug: string, headers: Record<string, string>, body: object = v2) => request(app).post(`/api/blueprints/${slug}/revisions`).set(headers).send(body);
 
 describe('POST /api/blueprints/:slug/revisions', () => {
   it('owner adds rev 2; latest moves, rev 1 is unchanged', async () => {
