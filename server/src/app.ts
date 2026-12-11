@@ -4,15 +4,18 @@ import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import type { Config } from './config.js';
 import { notFound } from './errors.js';
-import { BODY_LIMIT_BYTES } from './limits.js';
+import { BODY_LIMIT_BYTES, RATE_LIMITS, type RateRules } from './limits.js';
 import { createLogger, REDACT_PATHS } from './logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { rateLimit } from './middleware/rateLimit.js';
 import { requestId } from './middleware/requestId.js';
 import { blueprintsRouter } from './routes/blueprints.js';
 import { healthRouter } from './routes/health.js';
 
-interface AppOptions {
+export interface AppOptions {
   logger?: Logger;
+  rateLimits?: RateRules; // tests pass small budgets
+  now?: () => number; // tests pass a controllable clock
 }
 
 // Builds the app without listening or connecting, so tests and Vercel can both use it.
@@ -33,6 +36,8 @@ export function createApp(config: Pick<Config, 'MONGODB_URI'>, options: AppOptio
     }),
   );
   app.use(helmet()); // defaults include nosniff, Referrer-Policy: no-referrer, a restrictive CSP for API responses
+  // Before body parsing: a flood is turned away without reading its bodies.
+  app.use('/api/blueprints', rateLimit({ rules: options.rateLimits ?? RATE_LIMITS, ...(options.now && { now: options.now }) }));
   app.use(express.json({ limit: BODY_LIMIT_BYTES })); // strict by default: only objects/arrays
 
   // API responses are never cached: tokens are returned once, and deletes/expiry must take effect immediately.

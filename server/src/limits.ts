@@ -11,3 +11,17 @@ export const MAX_CHARS = {
 } as const;
 
 export const MAX_REVISIONS = 200;
+
+// Per-IP request budgets. Fixed windows: a client can burst up to 2x at a window boundary (documented limitation).
+export interface RateRule {
+  limit: number;
+  windowMs: number;
+}
+export interface RateRules {
+  read: RateRule;
+  write: RateRule;
+}
+export const RATE_LIMITS: RateRules = {
+  read: { limit: 300, windowMs: 10 * 60 * 1000 },
+  write: { limit: 30, windowMs: 10 * 60 * 1000 },
+};

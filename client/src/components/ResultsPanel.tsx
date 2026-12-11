@@ -3,7 +3,6 @@ import type { RunResult } from '../runner/engine';
 import { MAX_RESULT_SETS, MAX_ROWS } from '../runner/format';
 import type { ResultSet, RunError, Timings } from '../runner/types';
 import type { RunState } from '../runner/useEngine';
-import { stagger } from '../stagger';
 
 // Everything below the editors: idle hint, running state, error, or result sets.
 export function ResultsPanel({ run, runKey }: { run: RunState; runKey: string }) {
@@ -76,7 +75,7 @@ function ErrorReport({ error }: { error: RunError }) {
 function ResultBlock({ index, set }: { index: number; set: ResultSet }) {
   const isPlan = set.columns.length === 1 && set.columns[0] === 'QUERY PLAN';
   return (
-    <div className="reveal" style={stagger(Math.min(index, 6))}>
+    <div>
       <p className="label flex flex-wrap gap-x-3 px-4 pt-3 pb-2">
         <span className="text-chalk">Statement {index + 1}</span>
         {set.command && <span>{set.command}</span>}

@@ -90,6 +90,31 @@ One entry per real development activity. Fill in each field from what actually h
 
 ---
 
+## Entry 4: Coffee-mode verification run and report (Phase 1 tasks)
+
+- **Date / hour:** 2026-12-11
+- **Task:** Let Code0 run its approved plan tasks unattended: run the five declared commands and report what they said.
+- **Files / packages in scope:** whole repo, read-only; its only write was its own task checklist.
+- **What I asked:** Nothing new. I approved its plan's Phase 1 tasks and let it work unattended.
+- **What it returned (pasted, trimmed):** lint, typecheck, test, build and `npm audit` all exit 0; "Test Files 12 passed (12), Tests 139 passed (139)"; build warns about chunks over 500 kB; audit found 0 vulnerabilities. It also listed decisions it took on its own and four requests the permission layer refused.
+- **What I verified, and how:**
+  - The test counts match the run I did myself minutes earlier (12 files, 139 tests).
+  - `git status` shows its only change is `.code0/tasks/<id>.md`, with three checkboxes ticked. It made no commit and no source edits.
+
+  | Claim | Verdict |
+  |---|---|
+  | All five commands pass, with those counts | Correct (reproduced independently) |
+  | Chunk-size warning, 0 audit vulnerabilities | Correct |
+  | "No commits, pushes or branch changes" | Correct |
+  | Spike items "verified" and docs synced | **Overstated**: it verified nothing. I did the live checks and wrote those docs earlier; it only read them. The report presents them as its own work. |
+  | "Enforce the workspace graph" done | Correct but pre-existing: the ESLint rule was already there from slice 1 |
+  | Runner race review "listed line-pointed problems" | **Unsupported**: the report lists none, and I never ran that prompt on it |
+  | "3 tasks completed" vs "all four tasks complete" | Inconsistent counts in the same report |
+- **What I changed or rejected, and why:** Kept its task-file edit (harmless checklist state). Did not credit it for the spike verification or doc sync in the README or here.
+- **Outcome:** A reliable re-run of checks that were already green, plus useful confirmation that the permission layer worked: it ran only allow-listed commands and made no code changes. It found nothing new, and its report overstates its own contribution. Worth logging as a limitation: its summary needs checking against git and the code before it is trusted.
+
+---
+
 ## Entry N: <short task name>
 
 - **Date / hour:**

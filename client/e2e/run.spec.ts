@@ -30,7 +30,7 @@ test('runs a preset in real Postgres inside the tab', async ({ page }) => {
   await expect(table).toBeVisible();
   await expect(table.getByRole('row')).toHaveCount(8); // header + 7 rows
   await expect(table.getByRole('row').nth(1)).toContainText('Hana');
-  await expect(page.getByText(/schema [\d.]+ ms · seed [\d.]+ ms · query [\d.]+ ms/)).toBeVisible();
+  await expect(page.getByText(/schema [\d.]+ ms · seed [\d.]+ ms · query [\d.]+ ms/).filter({ visible: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -69,6 +69,10 @@ test('Ctrl/Cmd+Enter runs from inside an editor', async ({ page }) => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
+  test('Run is on screen without scrolling', async ({ page }) => {
+    await expect(runButton(page)).toBeInViewport();
+  });
+
   test('long SQL lines do not push panes over the Run button', async ({ page }) => {
     // The JSONB seed has lines wider than the screen; panes must scroll, not grow.
     await runButton(page).click();
@@ -76,4 +80,36 @@ test.describe('on a phone', () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
+});
+
+test('status stays "Postgres 19" at the moment a result appears, not "starting"', async ({ page }) => {
+  await runButton(page).click();
+  await expect(page.getByRole('table').first()).toBeVisible();
+  // Read once, without retrying: a retrying assertion would wait out the flicker and hide it.
+  const header = await page.getByLabel('Where your SQL runs').innerText();
+  expect(header).toContain('Postgres 19');
+  expect(header).not.toContain('starting');
+});
+
+test('results are not mid-animation when they appear', async ({ page }) => {
+  await runButton(page).click();
+  await expect(page.getByRole('table').first()).toBeVisible();
+  const running = await page.evaluate(
+    () => document.querySelector('table')?.closest('section')?.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+  );
+  expect(running).toBe(0);
+});
+
+test('loading an example over edited SQL offers Undo and restores it', async ({ page }) => {
+  await setQuery(page, 'select 1 as mine;');
+  await page.getByRole('button', { name: /Window-function ranking/ }).click();
+  await expect(page.getByRole('status')).toContainText('Window-function ranking');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByLabel('Query SQL')).toContainText('select 1 as mine;');
+  await expect(page.getByRole('status')).toHaveCount(0);
+});
+
+test('loading an example over an untouched example needs no Undo', async ({ page }) => {
+  await page.getByRole('button', { name: /Window-function ranking/ }).click();
+  await expect(page.getByRole('status')).toHaveCount(0);
 });

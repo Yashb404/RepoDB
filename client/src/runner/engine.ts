@@ -16,6 +16,7 @@ export type RunResult = RunOutcome | { ok: false; cancelled: true };
 // background so Run starts instantly; every run uses a fresh worker and kills it after.
 export class Engine {
   private spare: Worker | null = null;
+  private everReady = false; // after the first ready, a spare booting is not news
   private broken = new WeakSet<Worker>(); // workers whose script failed to load
   private current: { worker: Worker; finish: (result: RunResult) => void } | null = null;
   private onStatus: (status: EngineStatus) => void;
@@ -69,9 +70,12 @@ export class Engine {
 
   private spawn(): Worker {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-    this.onStatus({ state: 'booting' });
+    if (!this.everReady) this.onStatus({ state: 'booting' });
     worker.addEventListener('message', (event: MessageEvent<WorkerMessage>) => {
-      if (event.data.type === 'ready') this.onStatus({ state: 'ready', version: event.data.version });
+      if (event.data.type === 'ready') {
+        this.everReady = true;
+        this.onStatus({ state: 'ready', version: event.data.version });
+      }
       if (event.data.type === 'failed') this.onStatus({ state: 'failed', message: event.data.error.message });
     });
     worker.addEventListener('error', (event) => {

@@ -248,7 +248,7 @@ A story-to-test traceability matrix and measured numbers (PGlite cold start vs `
 | Zod | Strict runtime validation at the boundary (also blocks operator injection) |
 | nanoid | Short, URL-safe, cryptographically random slugs |
 | helmet | Secure HTTP headers with sensible defaults |
-| express-rate-limit | Rate limiting, with a small MongoDB store so limits hold across serverless instances |
+| Own rate-limit middleware (~40 lines) | Per-IP limits counted in MongoDB, so every serverless instance shares one count; no extra dependency |
 | pino | Structured logs with field redaction for tokens and SQL |
 | Vitest, Supertest, mongodb-memory-server, Playwright, fast-check | Unit, HTTP, real-DB integration, browser E2E, property-based tests |
 | Vercel + MongoDB Atlas | Hosting: static SPA + Express as a serverless function, same origin |
@@ -272,6 +272,7 @@ npm test
 - **Holding the link means read access**, and **losing the owner token means losing ownership**. There is no recovery.
 - Owner tokens live in `localStorage`, so an XSS bug could steal them. Mitigated by CSP and text-only rendering, but not eliminated.
 - Proposals replace the parent's SQL with the fork's version on accept. There is no automatic 3-way merge.
+- **Rate limits use fixed windows**, so a client can burst up to twice the limit across a window boundary. Counting a request costs one database write, including reads.
 - Fork lists are not shown (only a count), because a fork's slug is its read access.
 - **The database accepts connections from any IP** (`0.0.0.0/0`), because serverless functions have no fixed outbound IPs on the free hosting tier. Access depends on the database credentials, which belong to a least-privilege user (`readWrite` on one database only), and connections use TLS.
 

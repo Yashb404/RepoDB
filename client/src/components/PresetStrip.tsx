@@ -8,11 +8,11 @@ export function PresetStrip({ presets, activeId, onPick }: Props) {
   return (
     <nav aria-label="Examples" className="reveal" style={stagger(1)}>
       <p className="label mb-2">Start from an example</p>
-      <ul className="grid gap-3 sm:grid-cols-3">
+      <ul className="flex snap-x gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
         {presets.map((preset, index) => {
           const active = preset.id === activeId;
           return (
-            <li key={preset.id}>
+            <li key={preset.id} className="w-72 shrink-0 snap-start sm:w-auto">
               <button
                 type="button"
                 onClick={() => onPick(preset)}

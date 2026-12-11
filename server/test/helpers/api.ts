@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 import { pino } from 'pino';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
+import { createApp, type AppOptions } from '../../src/app.js';
 
 export const SQL = {
   schemaSql: 'CREATE TABLE t (id int);',
@@ -9,8 +9,15 @@ export const SQL = {
   querySql: 'SELECT * FROM t;',
 };
 
-export function testApp(uri: string): Express {
-  return createApp({ MONGODB_URI: uri }, { logger: pino({ level: 'silent' }) });
+// Other test files make many requests from one IP, so they get a budget they cannot exhaust.
+// test/rate-limit.test.ts builds apps with real and small budgets on purpose.
+const UNLIMITED = { limit: 1_000_000, windowMs: 600_000 };
+
+export function testApp(uri: string, options: Partial<AppOptions> = {}): Express {
+  return createApp(
+    { MONGODB_URI: uri },
+    { logger: pino({ level: 'silent' }), rateLimits: { read: UNLIMITED, write: UNLIMITED }, ...options },
+  );
 }
 
 /** Create a blueprint through the real API and return {slug, ownerToken}. */

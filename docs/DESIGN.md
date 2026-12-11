@@ -48,6 +48,9 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | D40 | int8 values are kept as Postgres text (custom parser for oid 20) | PGlite default (JS number) | Found by probing: the default turns `9007199254740993::bigint` into `…992`. A golden test pins this. numeric already arrives as text. |
 | D41 | The worker formats every value to a display string, capped at 1,000 rows per result set, 1,000 characters per cell and 20 result sets | Send raw values to the UI | Only strings cross `postMessage`, React renders them as escaped text, and a huge result can't freeze the tab. The real totals are reported, so the UI says "showing 1,000 of 5,000". |
 | D42 | Results with no command and no columns (comment-only or empty query) are dropped | Show them | Postgres answers an empty query with an "empty query" message, not a statement; showing it as "Statement 1 · ok" would be noise. |
+| D43 | Rate limiting is our own ~40-line middleware (`middleware/rateLimit.ts`) on the D13 bucket design, **not** the `express-rate-limit` library | `express-rate-limit` with a custom MongoDB store | The library keeps its own rolling windows and calls a store interface, so our fixed-bucket key would need an adapter layer. The whole limiter is one upsert, easier to explain and test, and it drops a dependency. Cost: we write the `RateLimit-*` and `Retry-After` headers ourselves. |
+| D44 | Mounted on `/api/blueprints` only, before body parsing; `/api/health` is unlimited; reads (GET/HEAD) 300 and writes 30 per 10 min per IP; requests that fail validation still count | Limit after validation; limit everything | Cheap rejection of floods before reading bodies; junk requests are not free. Health stays open for monitoring. |
+| D45 | The client IP is `req.ip` with `trust proxy = 1`: Express takes the rightmost `X-Forwarded-For` entry, so addresses a client prepends are ignored | Read the header ourselves | Verified on Vercel (req.ip equals the caller's public IP); a test sends spoofed prefixes and shows they share one budget |
 
 ## Failure modes
 
@@ -95,3 +98,9 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | Skip the owner-token check | 3 tests (403 cases) | 2026-12-11 ✔ |
 | Skip deleting revisions on revoke | `hard-deletes … no orphans` | 2026-12-11 ✔ |
 | Fork without `forkedFrom` | 3 fork tests | 2026-12-11 ✔ |
+| Rate limiter: key without the window number | `stores one counter per IP and window`, `starts a fresh budget in the next window` | 2026-12-11 ✔ |
+| Rate limiter: key without the IP | `gives every client IP its own budget`, `stores one counter…` | 2026-12-11 ✔ |
+| Rate limiter: `$set` instead of `$inc` | 11 tests | 2026-12-11 ✔ |
+| Rate limiter: one shared read/write budget | 3 tests | 2026-12-11 ✔ |
+| Rate limiter not mounted | 12 tests | 2026-12-11 ✔ |
+| Rate limiter: no retry on E11000 | **not caught.** 60 simultaneous first hits never reach it: MongoDB itself retries a simple upsert that loses a unique-key race (from memory, not checked against the server docs). The retry stays as a three-line safeguard; no test covers it. | 2026-12-11 ✘ gap |
