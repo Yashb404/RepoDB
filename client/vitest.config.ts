@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['test/**/*.test.{ts,tsx}'],
+    globalSetup: './test/globalSetup.ts',
     testTimeout: 30_000, // each golden test boots a real Postgres
   },
 });

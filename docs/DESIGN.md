@@ -68,6 +68,8 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | D60 | Fixed 14-day session TTL (`SESSION_TTL_MS`), not sliding | Sliding expiry on every request | Simpler, predictable bound on stolen cookies, and avoids a DB write on every read. |
 | D61 | GitHub URLs (`authorizeUrl`, `tokenUrl`, `apiUrl`) come only from `AppOptions.github` (never env); tests run a real local `node:http` `fakeGitHub.ts` at the network boundary | Read URLs from env or mock `fetch` | Production cannot be misconfigured to leak codes/tokens; `fakeGitHub.ts` tests real HTTP, redirects, form bodies, and timeouts without mocking any of our code. |
 | D62 | Product IA (`/`, `/new`, `/b/:slug` SQL/History/Settings tabs, `/me`, `/settings`), neutral `client/src/ui/` blocks, and `React.lazy` `WorkspaceShell` | Keep everything on `/` | `/` loads `258.71 kB` JS (`80.25 kB` gzip) with zero PGlite WASM/worker requests (down from `690.74 kB` / `223.24 kB` gzip). |
+| D63 | Shared `@repodb/contract` workspace package + headless `client/src/core/` folder (actions, hooks, API, runner) separated from render-only `pages/` and `ui/`, enforced by ESLint `no-restricted-imports` | Separate `@repodb/core` workspace package or keep logic inside pages | Bundling a Web Worker plus PGlite from a linked workspace package is a Vite/Rolldown build risk; keeping `core/` inside `client/src/` avoids build issues while ESLint and `boundaries.test.ts` enforce the exact same isolation. |
+| D64 | Revision diff computed client-side via `diff` (`structuredPatch`) into a UI-agnostic `FieldDiff[]` / `Hunk[]` shape (`oldNo`, `newNo`, `kind`) | Server-side `/compare` endpoint | The server never needs diffs, fetching two revisions in parallel reuses `GET /api/blueprints/:slug?rev=N`, and the `Hunk` shape supports both unified and side-by-side rendering without touching `core/`. |
 
 ## Failure modes
 
@@ -141,4 +143,10 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | Allow `90d` expiry anonymously | `key-and-attribution › rejects anonymous with 400` | 2026-12-11 ✔ |
 | Expose `author` when `showAuthor` is `false` | `key-and-attribution › Off by default` | 2026-12-11 ✔ |
 | Landing page imports `useEngine` statically | E2E `accounts › landing loads without PGlite wasm or worker requests` | 2026-12-11 ✔ |
+| Rename `forkCount` in `BlueprintView` (`@repodb/contract`) | `npm run typecheck` fails in both server and client | 2026-12-11 ✔ |
+| Drop `history` from `RETURN_TO_PATTERN` | `contract › every path builder output ... matches RETURN_TO_PATTERN` | 2026-12-11 ✔ |
+| Import `ui/Button` from `core/hooks/useBlueprint.ts` | `npm run lint` (`no-restricted-imports`) | 2026-12-11 ✔ |
+| Call `api.get` inside `BlueprintPage.tsx` | `npm run lint` (`no-restricted-imports`) | 2026-12-11 ✔ |
+| Add `client/src/core/x.tsx` | `boundaries › contains zero .tsx files (headless core)` | 2026-12-11 ✔ |
+| `useCompare` returns the previous diff while new revisions load | E2E `compare › compares two revisions…` (fetches held: old diff must not show) | 2026-12-11 ✔ |
 | Link banner counts every local slug, not just unlinked ones | E2E `accounts › sign-in, claim anonymous blueprint…` (no banner after Link all) | 2026-12-11 ✔ |

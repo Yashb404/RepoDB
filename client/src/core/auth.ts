@@ -1,3 +1,4 @@
+import { AUTH_ERROR_CODES, type AuthErrorCode } from '@repodb/contract';
 import { useSyncExternalStore } from 'react';
 import { api, type AuthUser } from './api';
 
@@ -55,10 +56,17 @@ export async function signOut(): Promise<void> {
   await refreshAuth();
 }
 
+const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
+  denied: 'Sign-in was cancelled.',
+  state: 'Sign-in failed, please try again.',
+  github: 'Sign-in failed, please try again.',
+};
+
 export function parseAuthError(search: string): string | null {
   const code = new URLSearchParams(search).get('auth_error');
-  if (code === 'denied') return 'Sign-in was cancelled.';
-  if (code === 'state' || code === 'github') return 'Sign-in failed, please try again.';
+  if (code && (AUTH_ERROR_CODES as readonly string[]).includes(code)) {
+    return AUTH_ERROR_MESSAGES[code as AuthErrorCode];
+  }
   return null;
 }
 
@@ -82,15 +90,14 @@ export function dismissLinkBanner(slugs: string[]): void {
   }
 }
 
-/** Local slugs that the account does not own yet: the only ones worth nudging about. */
-export function unlinkedSlugs(localSlugs: string[], accountSlugs: string[]): string[] {
-  const linked = new Set(accountSlugs);
-  return localSlugs.filter((slug) => !linked.has(slug));
+export function unlinkedSlugs(localSlugs: string[], serverSlugs: readonly string[] | Set<string>): string[] {
+  const linked = serverSlugs instanceof Set ? serverSlugs : new Set(serverSlugs);
+  return localSlugs.filter((s) => !linked.has(s));
 }
 
-export function shouldShowLinkBanner(user: AuthUser | null, unlinkedSlugs: string[], dismissedKey: string | null): boolean {
-  if (!user || unlinkedSlugs.length === 0) return false;
-  return dismissedKey !== linkSetKey(unlinkedSlugs);
+export function shouldShowLinkBanner(user: AuthUser | null, slugs: string[], dismissedKey: string | null): boolean {
+  if (!user || slugs.length === 0) return false;
+  return dismissedKey !== linkSetKey(slugs);
 }
 
 export function isBlueprintOwner(localToken: string | null, ownedByYou: boolean): boolean {

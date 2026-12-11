@@ -1,9 +1,9 @@
 import { PGlite } from '@electric-sql/pglite';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PRESETS } from '../src/presets';
-import { runScript } from '../src/runner/core';
-import { MAX_RESULT_SETS, MAX_ROWS } from '../src/runner/format';
-import type { RunInput, RunOutcome } from '../src/runner/types';
+import { PRESETS } from '../src/core/presets';
+import { runScript } from '../src/core/runner/core';
+import { MAX_RESULT_SETS, MAX_ROWS } from '../src/core/runner/format';
+import type { RunInput, RunOutcome } from '../src/core/runner/types';
 
 // Golden tests: real Postgres (PGlite in Node), the same runScript the browser worker uses,
 // exact expected output. A preset or feature that stops working fails here.

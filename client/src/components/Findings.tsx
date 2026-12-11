@@ -1,5 +1,5 @@
-import type { FieldWarning } from '../api';
-import { FIELD_LABEL } from '../secrets';
+import type { FieldWarning } from '@repodb/contract';
+import { FIELD_LABEL } from '../core/secrets';
 
 // "Seed, line 2 · aws-access-key-id". Rule names and line numbers only: the matched text is never shown.
 export function FindingList({ findings, tone }: { findings: FieldWarning[]; tone: 'fault' | 'warn' }) {

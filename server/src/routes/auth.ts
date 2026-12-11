@@ -1,4 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { authErrorRedirect, type AuthMe } from '@repodb/contract';
 import { Router } from 'express';
 import type { AuthConfig } from '../config.js';
 import { notFound } from '../errors.js';
@@ -40,10 +41,11 @@ export function authRouter(auth: AuthConfig | null, githubUrls: GitHubEndpoints 
 
   router.get('/me', (_req, res) => {
     const user = res.locals.user as SessionUser | undefined;
-    res.json({
+    const payload: AuthMe = {
       enabled: auth !== null,
       user: user ? { login: user.login, name: user.name, avatarUrl: user.avatarUrl } : null,
-    });
+    };
+    res.json(payload);
   });
 
   router.get('/github/start', (req, res, next) => {
@@ -73,18 +75,18 @@ export function authRouter(auth: AuthConfig | null, githubUrls: GitHubEndpoints 
     clearOAuthCookie(res, auth);
 
     if (req.query.error === 'access_denied') {
-      return res.redirect(302, '/?auth_error=denied');
+      return res.redirect(302, authErrorRedirect('denied'));
     }
 
     const cookie = decodeOAuthCookie(rawCookie);
     const state = typeof req.query.state === 'string' ? req.query.state : '';
     if (!cookie || !state || !safeEqualString(state, cookie.s)) {
-      return res.redirect(302, '/?auth_error=state');
+      return res.redirect(302, authErrorRedirect('state'));
     }
 
     const code = typeof req.query.code === 'string' ? req.query.code : '';
     if (!code) {
-      return res.redirect(302, '/?auth_error=github');
+      return res.redirect(302, authErrorRedirect('github'));
     }
 
     try {
@@ -122,7 +124,7 @@ export function authRouter(auth: AuthConfig | null, githubUrls: GitHubEndpoints 
       return res.redirect(302, safeReturnPath(cookie.r));
     } catch (err) {
       if (err instanceof GitHubError) {
-        return res.redirect(302, '/?auth_error=github');
+        return res.redirect(302, authErrorRedirect('github'));
       }
       return next(err);
     }

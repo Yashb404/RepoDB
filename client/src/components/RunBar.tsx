@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { RunState } from '../runner/useEngine';
+import type { RunState } from '../core/runner/useEngine';
 import { formatMs, TimingLine } from './ResultsPanel';
 
 type Props = { run: RunState; runKey: string; disabled: boolean; onRun: () => void; onStop: () => void };

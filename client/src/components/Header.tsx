@@ -1,6 +1,6 @@
-import { signInHref, signOut, useAuth } from '../auth';
-import { navigate } from '../route';
-import type { EngineStatus } from '../runner/engine';
+import { signInHref, signOut, useAuth } from '../core/auth';
+import { navigate } from '../core/route';
+import type { EngineStatus } from '../core/runner/engine';
 import { Avatar, Menu } from '../ui';
 import { Link } from './Link';
 

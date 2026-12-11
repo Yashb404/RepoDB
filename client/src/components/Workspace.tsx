@@ -1,5 +1,5 @@
-import type { RunInput } from '../runner/types';
-import type { EngineApi } from '../runner/useEngine';
+import type { RunInput } from '../core/runner/types';
+import type { EngineApi } from '../core/runner/useEngine';
 import { ResultsPanel } from './ResultsPanel';
 import { RunBar } from './RunBar';
 import { Sheet } from './Sheet';

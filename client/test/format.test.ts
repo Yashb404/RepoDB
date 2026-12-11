@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCell, MAX_CELL_CHARS, positionToLine } from '../src/runner/format';
+import { formatCell, MAX_CELL_CHARS, positionToLine } from '../src/core/runner/format';
 
 describe('formatCell', () => {
   it.each([

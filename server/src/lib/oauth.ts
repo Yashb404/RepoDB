@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto';
+import { RETURN_TO_PATTERN } from '@repodb/contract';
 import { z } from 'zod';
-
-const SAFE_RETURN_RE =
-  /^\/(?:me|settings|new|b\/[A-Za-z0-9_-]{21}(?:\/(?:history|settings))?(?:\?rev=[1-9]\d{0,2})?)?$/;
 
 const OAuthCookieSchema = z.strictObject({
   s: z.string().min(1),
@@ -17,7 +15,7 @@ export function challengeFor(verifier: string): string {
 }
 
 export function isSafeReturnPath(path: string): boolean {
-  return path.length <= 256 && SAFE_RETURN_RE.test(path);
+  return path.length <= 256 && RETURN_TO_PATTERN.test(path);
 }
 
 export function safeReturnPath(path: unknown): string {

@@ -19,16 +19,19 @@
     "@fontsource/fragment-mono": "5.3.1",
     "@fontsource/instrument-serif": "5.3.1",
     "@lezer/highlight": "1.2.5",
+    "@repodb/contract": "0.0.0",
+    "@repodb/scanner": "0.0.0",
     "codemirror": "6.0.2",
+    "diff": "9.0.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "@repodb/scanner": "0.0.0"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "fast-check": "4.11.0",
     "tailwindcss": "4.3.5",
     "vite": "8.4.2"
   }

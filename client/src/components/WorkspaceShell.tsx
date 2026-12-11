@@ -1,15 +1,15 @@
 import { useEffect } from 'react';
-import type { Flash } from '../flash';
+import type { Flash } from '../core/flash';
 import { BlueprintPage } from '../pages/BlueprintPage';
 import { PlaygroundPage } from '../pages/PlaygroundPage';
-import type { BlueprintTab } from '../route';
-import type { EngineStatus } from '../runner/engine';
-import { useEngine } from '../runner/useEngine';
+import type { BlueprintTab } from '../core/route';
+import type { EngineStatus } from '../core/runner/engine';
+import { useEngine } from '../core/runner/useEngine';
 
 type Props = {
   route:
     | { page: 'playground'; preset: string | null }
-    | { page: 'blueprint'; slug: string; tab: BlueprintTab; rev: number | null };
+    | { page: 'blueprint'; slug: string; tab: BlueprintTab; rev: number | null; base?: number | null; head?: number | null };
   flash: Flash | null;
   onFlash: (flash: Flash | null) => void;
   onStatus: (status: EngineStatus) => void;
@@ -33,6 +33,8 @@ export default function WorkspaceShell({ route, flash, onFlash, onStatus }: Prop
       slug={route.slug}
       tab={route.tab}
       rev={route.rev}
+      base={route.base ?? null}
+      head={route.head ?? null}
       engine={engine}
       flash={flash}
       onFlash={onFlash}

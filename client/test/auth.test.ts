@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBlueprintOwner, parseAuthError, shouldShowLinkBanner, signInHref, unlinkedSlugs } from '../src/auth';
+import { isBlueprintOwner, parseAuthError, shouldShowLinkBanner, signInHref, unlinkedSlugs } from '../src/core/auth';
 
 describe('auth helpers', () => {
   it('signInHref encodes returnTo', () => {

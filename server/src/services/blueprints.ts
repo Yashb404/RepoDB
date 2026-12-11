@@ -1,3 +1,4 @@
+import type { BlueprintView, Created, FieldWarning, ForkedFrom, RevisionList, SqlField } from '@repodb/contract';
 import { scan } from '@repodb/scanner';
 import type { Types } from 'mongoose';
 import { AppError, notFound } from '../errors.js';
@@ -10,8 +11,7 @@ import { User } from '../models/user.js';
 import { EXPIRY_MS, type CreateBlueprintInput } from '../schemas.js';
 
 const SQL_FIELDS = ['schemaSql', 'seedSql', 'querySql'] as const;
-type SqlField = (typeof SQL_FIELDS)[number];
-export type FieldWarning = { field: SqlField; rule: string; line: number };
+export type { FieldWarning, ForkedFrom };
 
 const MAX_SLUG_ATTEMPTS = 3;
 
@@ -35,14 +35,12 @@ interface Deps {
   generateSlug: () => string;
 }
 
-export type ForkedFrom = { slug: string; rev: number };
-
 export async function createBlueprint(
   input: CreateBlueprintInput,
   deps: Deps = { generateSlug: newSlug },
   forkedFrom: ForkedFrom | null = null,
   ownerUserId: Types.ObjectId | null = null,
-) {
+): Promise<Created> {
   const warnings = scanFields(input); // throws before anything is written
   const ownerToken = newOwnerToken();
   const expiresAt = new Date(Date.now() + EXPIRY_MS[input.expiry]);
@@ -83,10 +81,10 @@ export async function createBlueprint(
     throw err;
   }
 
-  return { slug: blueprint.slug, ownerToken, rev: 1, expiresAt, warnings };
+  return { slug: blueprint.slug, ownerToken, rev: 1, expiresAt: expiresAt.toISOString(), warnings };
 }
 
-export async function getBlueprint(slug: string, rev?: number, viewerUserId: Types.ObjectId | null = null) {
+export async function getBlueprint(slug: string, rev?: number, viewerUserId: Types.ObjectId | null = null): Promise<BlueprintView> {
   const blueprint = await Blueprint.findOne({ slug, ...notExpired() }).lean();
   if (!blueprint) throw notFound();
 
@@ -111,13 +109,13 @@ export async function getBlueprint(slug: string, rev?: number, viewerUserId: Typ
     forkedFrom: blueprint.forkedFrom ?? null,
     ownedByYou: Boolean(viewerUserId && blueprint.ownerUserId && blueprint.ownerUserId.equals(viewerUserId)),
     author,
-    expiresAt: blueprint.expiresAt,
-    createdAt: revision.createdAt,
+    expiresAt: blueprint.expiresAt.toISOString(),
+    createdAt: revision.createdAt.toISOString(),
     message: revision.message,
     schemaSql: revision.schemaSql,
     seedSql: revision.seedSql,
     querySql: revision.querySql,
-    warnings: revision.warnings,
+    warnings: revision.warnings as FieldWarning[],
   };
 }
 
@@ -135,14 +133,18 @@ export async function loadOwnedBlueprint(slug: string, auth: OwnerAuth) {
 }
 
 /** Revision metadata for the history view, newest first. Bounded by MAX_REVISIONS per blueprint. */
-export async function listRevisions(slug: string) {
+export async function listRevisions(slug: string): Promise<RevisionList> {
   const blueprint = await Blueprint.findOne({ slug, ...notExpired() }).lean();
   if (!blueprint) throw notFound();
   const revisions = await Revision.find({ blueprintId: blueprint._id, ...notExpired() })
     .sort({ rev: -1 })
     .select({ rev: 1, message: 1, createdAt: 1, _id: 0 })
     .lean();
-  return { slug, latestRev: blueprint.latestRev, revisions };
+  return {
+    slug,
+    latestRev: blueprint.latestRev,
+    revisions: revisions.map((r) => ({ rev: r.rev, message: r.message, createdAt: r.createdAt.toISOString() })),
+  };
 }
 
 /** Hard delete. Blueprint first: every read goes through it, so its revisions become unreachable at once. */

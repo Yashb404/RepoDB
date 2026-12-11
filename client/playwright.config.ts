@@ -11,11 +11,13 @@ export default defineConfig({
   webServer: [
     {
       // The real Express API on a real mongod, so the save/open/fork/delete tests use no mocks.
-      command: 'npx tsx ../server/test/e2e-server.ts',
+      command: 'node --import tsx ../server/test/e2e-server.ts', // no npx/tsx-CLI wrappers between the signal and stop()
       url: 'http://localhost:3100/api/health', // 200 only once MongoDB is connected
       env: { E2E_API_PORT: '3100' },
       reuseExistingServer: false, // always a fresh, empty database
       timeout: 120_000,
+      // Default is SIGKILL, which skips e2e-server's stop() and leaves a ~200 MB mongod data dir in /tmp per run.
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
     },
     {
       command: 'npx vite build && npx vite preview --port 4173 --strictPort',

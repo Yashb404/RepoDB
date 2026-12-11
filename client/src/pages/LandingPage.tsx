@@ -1,6 +1,6 @@
-import { signInHref, useAuth } from '../auth';
+import { signInHref, useAuth } from '../core/auth';
 import { Link } from '../components/Link';
-import { PRESETS } from '../presets';
+import { PRESETS } from '../core/presets';
 import { Badge, Button, Card } from '../ui';
 
 const STEPS = [

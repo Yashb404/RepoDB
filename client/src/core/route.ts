@@ -1,11 +1,19 @@
+import {
+  accountPath,
+  blueprintPath as contractBlueprintPath,
+  dashboardPath,
+  landingPath,
+  playgroundPath,
+  type BlueprintTab,
+} from '@repodb/contract';
 import { useMemo, useSyncExternalStore } from 'react';
 
-export type BlueprintTab = 'sql' | 'history' | 'settings';
+export { accountPath, dashboardPath, landingPath, playgroundPath, type BlueprintTab };
 
 export type Route =
   | { page: 'landing' }
   | { page: 'playground'; preset: string | null }
-  | { page: 'blueprint'; slug: string; tab: BlueprintTab; rev: number | null }
+  | { page: 'blueprint'; slug: string; tab: BlueprintTab; rev: number | null; base?: number | null; head?: number | null }
   | { page: 'dashboard' }
   | { page: 'account' }
   | { page: 'missing' };
@@ -15,9 +23,9 @@ type RouteMatcher = {
   build: (match: RegExpExecArray, params: URLSearchParams) => Route;
 };
 
-function parseRev(params: URLSearchParams): number | null {
-  const revText = params.get('rev');
-  return revText !== null && /^\d{1,3}$/.test(revText) && Number(revText) >= 1 ? Number(revText) : null;
+function parsePosInt(params: URLSearchParams, name: string): number | null {
+  const text = params.get(name);
+  return text !== null && /^\d{1,3}$/.test(text) && Number(text) >= 1 ? Number(text) : null;
 }
 
 const ROUTES: RouteMatcher[] = [
@@ -26,12 +34,23 @@ const ROUTES: RouteMatcher[] = [
   { pattern: /^\/me\/?$/, build: () => ({ page: 'dashboard' }) },
   { pattern: /^\/settings\/?$/, build: () => ({ page: 'account' }) },
   {
+    pattern: /^\/b\/([A-Za-z0-9_-]{21})\/compare\/?$/,
+    build: (match, params) => ({
+      page: 'blueprint',
+      slug: match[1]!,
+      tab: 'compare',
+      rev: null,
+      base: parsePosInt(params, 'base'),
+      head: parsePosInt(params, 'head'),
+    }),
+  },
+  {
     pattern: /^\/b\/([A-Za-z0-9_-]{21})(?:\/(history|settings))?\/?$/,
     build: (match, params) => ({
       page: 'blueprint',
       slug: match[1]!,
       tab: (match[2] as BlueprintTab | undefined) ?? 'sql',
-      rev: parseRev(params),
+      rev: parsePosInt(params, 'rev'),
     }),
   },
 ];
@@ -45,9 +64,13 @@ export function parseRoute(pathname: string, search: string): Route {
   return { page: 'missing' };
 }
 
-export function blueprintPath(slug: string, rev?: number, tab: BlueprintTab = 'sql'): string {
-  const suffix = tab === 'sql' ? '' : `/${tab}`;
-  return rev ? `/b/${slug}${suffix}?rev=${rev}` : `/b/${slug}${suffix}`;
+export function blueprintPath(
+  slug: string,
+  rev?: number | null,
+  tab: BlueprintTab = 'sql',
+  compare?: { base?: number | null; head?: number | null },
+): string {
+  return contractBlueprintPath(slug, { rev, tab, ...compare });
 }
 
 export function navigate(path: string): void {

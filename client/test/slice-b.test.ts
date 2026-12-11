@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, toApiError } from '../src/api';
-import { parseOwned } from '../src/ownership';
-import { blueprintPath, parseRoute } from '../src/route';
-import { scanInput } from '../src/secrets';
-import { timeUntil } from '../src/time';
+import { ApiError, toApiError } from '../src/core/api';
+import { parseOwned } from '../src/core/ownership';
+import { blueprintPath, parseRoute } from '../src/core/route';
+import { scanInput } from '../src/core/secrets';
+import { timeUntil } from '../src/core/time';
 
 const SLUG = 'abcdefghijklmnopqrstu'; // 21 characters
 const TOKEN = 'A'.repeat(43);

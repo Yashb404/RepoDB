@@ -6,8 +6,9 @@ import { createApp } from '../src/app.js';
 import { startFakeGitHub } from './helpers/fakeGitHub.js';
 
 const port = Number(process.env.E2E_API_PORT ?? 3100);
+const githubPort = Number(process.env.E2E_GITHUB_PORT ?? 3200);
 const mongo = await MongoMemoryServer.create();
-const fake = await startFakeGitHub({ clientId: 'e2e', clientSecret: 'e2e-secret', port: 3200 });
+const fake = await startFakeGitHub({ clientId: 'e2e', clientSecret: 'e2e-secret', port: githubPort });
 
 const server = createApp(
   {
@@ -22,7 +23,10 @@ const server = createApp(
   console.log(`e2e API on http://localhost:${port} (fake GitHub on ${fake.baseUrl})`);
 });
 
+let stopping = false;
 const stop = async () => {
+  if (stopping) return; // the signal can arrive more than once (process group + relays)
+  stopping = true;
   server.close();
   await fake.close();
   await mongo.stop();

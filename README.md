@@ -57,6 +57,7 @@ Each milestone ships on its own and is tested and deployed before the next one s
 - [x] Landing page (`/`), code-split from the PGlite workspace (`/new`) so `/` loads no Postgres WASM
 - [x] Repo-style blueprint pages (`/b/:slug`): SQL, History, and Settings tabs
 - [x] Revision history as a commit list with messages (`GET /api/blueprints/:slug/revisions`)
+- [x] Compare any two revisions (line diff per SQL field at `/b/:slug/compare`)
 - [x] Cancel a runaway query
 - [x] Optional GitHub sign-in (PKCE S256 + `state`): edit/delete from any device, 90-day expiry, private `/me` dashboard, claim anonymous blueprints, regenerate owner keys, optional attribution, and account deletion
 - [x] Strict production CSP verified end to end (blocks outbound `fetch` and inline scripts)
@@ -77,14 +78,16 @@ Each milestone ships on its own and is tested and deployed before the next one s
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI[React UI<br/>CodeMirror editor]
+    UI["pages/ + components/ + ui/<br/>(render-only, Tailwind)"]
+    CORE["core/<br/>(actions, hooks, state)"]
     W[Web Worker<br/>PGlite / Postgres WASM]
-    LS[(localStorage<br/>slug → owner token)]
+    LS[(localStorage<br/>slug → owner key)]
     SC1[scanner<br/>pre-upload warning]
-    UI -- run SQL --> W
-    W -- rows / error / timing --> UI
-    UI --- LS
-    UI --- SC1
+    UI --> CORE
+    CORE -- run SQL --> W
+    W -- rows / error / timing --> CORE
+    CORE --- LS
+    CORE --- SC1
   end
   subgraph Vercel
     STATIC[Static SPA<br/>CDN + CSP headers]
@@ -92,20 +95,23 @@ flowchart LR
     SC2[scanner<br/>authoritative]
     API --- SC2
   end
-  DB[(MongoDB<br/>blueprints · revisions<br/>proposals · ratelimits)]
+  DB[(MongoDB<br/>blueprints · revisions<br/>users · sessions · ratelimits)]
   Browser -- HTML/JS/WASM --> STATIC
-  UI -- "JSON: SQL text only" --> API
+  CORE -- "JSON: SQL text only" --> API
   API --> DB
 ```
+
+See [docs/FRONTEND.md](docs/FRONTEND.md) for the frontend architecture, core hooks/actions, and accessibility contract.
 
 **Layout (npm workspaces):**
 
 | Path | Responsibility |
 |---|---|
+| `packages/contract` | Shared wire types, field limits, expiry options, and route builders/patterns (`@repodb/contract`). Zero dependencies. |
 | `packages/scanner` | Pure TS secret scanner, no dependencies. Used by the client (warn early) and the server (enforce). |
-| `client/src/presets.ts` | Preset blueprints. Feed the UI **and** the Node golden tests (`client/test/golden.test.ts`), which run them through the same runner code as the browser, so a preset that doesn't work fails CI. |
-| `server/` | Express API. `routes → controllers → services → models`, plus middleware (request id, helmet, body limit, rate limit, validation, error handler). |
-| `client/` | Vite + React + Tailwind. Editor, runner Worker, results grid, blueprint/revision/fork/proposal views. |
+| `client/src/core/` | Headless client core: API client, plain async actions, React hooks, router, presets, and PGlite worker runner. |
+| `server/` | Express API. `routes → controllers → services → models`, plus middleware (request id, helmet, body limit, rate limit, validation, CSRF, session, error handler). |
+| `client/` | Vite + React + Tailwind. `core/` (logic), `ui/` (neutral blocks), `components/` & `pages/` (render-only). |
 | `api/` | Thin Vercel entry that re-exports the Express app. |
 
 **Key flows**

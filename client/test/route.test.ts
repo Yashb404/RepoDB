@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blueprintPath, parseRoute } from '../src/route';
+import { blueprintPath, parseRoute } from '../src/core/route';
 
 const SLUG = 'aB12_cD34-eF56gH78iJk';
 
@@ -19,6 +19,14 @@ describe('parseRoute', () => {
     expect(parseRoute(`/b/${SLUG}/`, '?rev=3')).toEqual({ page: 'blueprint', slug: SLUG, tab: 'sql', rev: 3 });
     expect(parseRoute(`/b/${SLUG}/history`, '')).toEqual({ page: 'blueprint', slug: SLUG, tab: 'history', rev: null });
     expect(parseRoute(`/b/${SLUG}/history/`, '?rev=2')).toEqual({ page: 'blueprint', slug: SLUG, tab: 'history', rev: 2 });
+    expect(parseRoute(`/b/${SLUG}/compare`, '?base=1&head=3')).toEqual({
+      page: 'blueprint',
+      slug: SLUG,
+      tab: 'compare',
+      rev: null,
+      base: 1,
+      head: 3,
+    });
     expect(parseRoute(`/b/${SLUG}/settings`, '')).toEqual({ page: 'blueprint', slug: SLUG, tab: 'settings', rev: null });
   });
 

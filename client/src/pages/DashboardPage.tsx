@@ -1,59 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, ApiError, type MyBlueprint } from '../api';
-import { signInHref, useAuth } from '../auth';
+import { useMemo, useState } from 'react';
+import { signInHref } from '../core/auth';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { Link } from '../components/Link';
-import { forgetOwner, listOwned } from '../ownership';
-import { blueprintPath } from '../route';
-import { timeUntil } from '../time';
+import { useMyBlueprints } from '../core/hooks';
+import { blueprintPath, playgroundPath } from '../core/route';
+import { timeUntil } from '../core/time';
 import { Badge, Button, Card, EmptyState, PageHeader, RelativeTime } from '../ui';
 
 export function DashboardPage() {
-  const { enabled, loading: authLoading, user } = useAuth();
-  const [serverList, setServerList] = useState<MyBlueprint[] | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
+  const { enabled, authLoading, user, serverList, localEntries, unlinked, error, claimStatus, claiming, linkAll } = useMyBlueprints();
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<'newest' | 'expiring'>('newest');
-  const [localEntries, setLocalEntries] = useState(() => listOwned());
-  const [claimStatus, setClaimStatus] = useState<string | null>(null);
-  const [claiming, setClaiming] = useState(false);
   const [now] = useState(() => Date.now());
-
-  const loadServer = useCallback(async () => {
-    if (!user) return;
-    try {
-      const list = await api.myBlueprints();
-      setServerList(list);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof ApiError ? err : new ApiError('INTERNAL', 0, String(err)));
-    }
-  }, [user]);
-
-  useEffect(() => {
-    if (!user) return;
-    let live = true;
-    api.myBlueprints().then(
-      (list) => {
-        if (live) {
-          setServerList(list);
-          setError(null);
-        }
-      },
-      (err: unknown) => {
-        if (live) setError(err instanceof ApiError ? err : new ApiError('INTERNAL', 0, String(err)));
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [user]);
-
-  const unlinked = useMemo(() => {
-    if (!user || !serverList) return [];
-    const serverSlugs = new Set(serverList.map((b) => b.slug));
-    return localEntries.filter((e) => !serverSlugs.has(e.slug));
-  }, [user, serverList, localEntries]);
 
   const filtered = useMemo(() => {
     if (!serverList) return [];
@@ -67,28 +25,6 @@ export function DashboardPage() {
     return list;
   }, [serverList, search, sort]);
 
-  async function linkAll() {
-    setClaiming(true);
-    setClaimStatus(null);
-    let linked = 0;
-    let skipped = 0;
-    for (const entry of unlinked) {
-      try {
-        await api.claim(entry.slug, entry.token);
-        linked++;
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) {
-          forgetOwner(entry.slug);
-        }
-        skipped++;
-      }
-    }
-    setLocalEntries(listOwned());
-    await loadServer();
-    setClaimStatus(`Linked ${linked}, skipped ${skipped}`);
-    setClaiming(false);
-  }
-
   if (authLoading) {
     return <p className="label px-1 py-6">Loading dashboard…</p>;
   }
@@ -99,7 +35,7 @@ export function DashboardPage() {
         title="Dashboard"
         subtitle={user ? `Blueprints linked to @${user.login}` : 'Blueprints saved in this browser'}
         actions={
-          <Link to="/new">
+          <Link to={playgroundPath()}>
             <Button variant="primary">New blueprint</Button>
           </Link>
         }
@@ -147,7 +83,7 @@ export function DashboardPage() {
                 }
                 action={
                   serverList.length === 0 ? (
-                    <Link to="/new">
+                    <Link to={playgroundPath()}>
                       <Button variant="primary">Create your first blueprint</Button>
                     </Link>
                   ) : undefined
@@ -232,7 +168,7 @@ export function DashboardPage() {
                 title="No blueprints saved in this browser"
                 description="Save a blueprint in the playground to keep a link and owner key here."
                 action={
-                  <Link to="/new">
+                  <Link to={playgroundPath()}>
                     <Button variant="primary">Open playground</Button>
                   </Link>
                 }

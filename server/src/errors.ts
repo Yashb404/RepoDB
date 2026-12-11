@@ -1,3 +1,7 @@
+import type { ErrorCode } from '@repodb/contract';
+
+export type { ErrorCode };
+
 // The complete catalogue of error codes the API can return, with their HTTP status.
 export const ERROR_STATUS = {
   VALIDATION_ERROR: 400,
@@ -9,9 +13,7 @@ export const ERROR_STATUS = {
   SECRET_DETECTED: 422,
   RATE_LIMITED: 429,
   INTERNAL: 500,
-} as const;
-
-export type ErrorCode = keyof typeof ERROR_STATUS;
+} as const satisfies Record<ErrorCode, number>;
 
 /** An expected, client-facing error. Anything else that is thrown becomes a 500. */
 export class AppError extends Error {

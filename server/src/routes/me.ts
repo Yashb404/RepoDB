@@ -1,3 +1,4 @@
+import type { MyBlueprint } from '@repodb/contract';
 import { Router } from 'express';
 import type { AuthConfig } from '../config.js';
 import { requireSessionUser } from '../lib/auth.js';
@@ -19,16 +20,18 @@ export function meRouter(auth: AuthConfig | null): Router {
       .lean();
 
     res.json(
-      docs.map((b) => ({
-        slug: b.slug,
-        title: b.title,
-        latestRev: b.latestRev,
-        forkCount: b.forkCount,
-        forkedFrom: b.forkedFrom ?? null,
-        showAuthor: Boolean(b.showAuthor),
-        expiresAt: b.expiresAt,
-        createdAt: b.createdAt,
-      })),
+      docs.map(
+        (b): MyBlueprint => ({
+          slug: b.slug,
+          title: b.title,
+          latestRev: b.latestRev,
+          forkCount: b.forkCount,
+          forkedFrom: b.forkedFrom ?? null,
+          showAuthor: Boolean(b.showAuthor),
+          expiresAt: b.expiresAt.toISOString(),
+          createdAt: b.createdAt.toISOString(),
+        }),
+      ),
     );
   });
 

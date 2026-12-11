@@ -9,6 +9,7 @@
     "dev": "tsx watch --env-file=../.env src/index.ts"
   },
   "dependencies": {
+    "@repodb/contract": "0.0.0",
     "@repodb/scanner": "0.0.0",
     "express": "5.3.0",
     "helmet": "9.0.0",

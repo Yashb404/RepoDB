@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import type { RunResult } from '../runner/engine';
-import { MAX_RESULT_SETS, MAX_ROWS } from '../runner/format';
-import type { ResultSet, RunError, Timings } from '../runner/types';
-import type { RunState } from '../runner/useEngine';
+import type { RunResult } from '../core/runner/engine';
+import { MAX_RESULT_SETS, MAX_ROWS } from '../core/runner/format';
+import type { ResultSet, RunError, Timings } from '../core/runner/types';
+import type { RunState } from '../core/runner/useEngine';
 
 // Everything below the editors: idle hint, running state, error, or result sets.
 export function ResultsPanel({ run, runKey }: { run: RunState; runKey: string }) {

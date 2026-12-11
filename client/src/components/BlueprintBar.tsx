@@ -1,6 +1,7 @@
+import type { BlueprintView as Blueprint } from '@repodb/contract';
 import { useState } from 'react';
-import type { Blueprint } from '../api';
-import { blueprintPath } from '../route';
+import type { BlueprintBusy } from '../core/hooks';
+import { blueprintPath } from '../core/route';
 import { FindingList } from './Findings';
 import { Link } from './Link';
 
@@ -8,7 +9,7 @@ type Props = {
   blueprint: Blueprint;
   isOwner: boolean;
   dirty: boolean; // editors differ from the shown revision
-  busy: null | 'revision' | 'fork' | 'delete';
+  busy: BlueprintBusy;
   onSaveRevision: (message: string) => void;
   onDiscard: () => void;
 };

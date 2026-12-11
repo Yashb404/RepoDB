@@ -1,3 +1,4 @@
+import type { AddRevisionResult } from '@repodb/contract';
 import type { Types } from 'mongoose';
 import { AppError } from '../errors.js';
 import type { OwnerAuth } from '../lib/auth.js';
@@ -30,7 +31,12 @@ const jitter = () => new Promise((resolve) => setTimeout(resolve, 5 + Math.rando
  * A counter incremented *before* the insert would burn a number every time the insert failed
  * afterwards (validation, crash), leaving permanent gaps. Here the unique index is the only truth.
  */
-export async function addRevision(slug: string, auth: OwnerAuth, input: AddRevisionInput, options: Partial<Options> = {}) {
+export async function addRevision(
+  slug: string,
+  auth: OwnerAuth,
+  input: AddRevisionInput,
+  options: Partial<Options> = {},
+): Promise<AddRevisionResult> {
   const { maxRetries, readLatestRev } = { ...DEFAULTS, ...options };
   const blueprint = await loadOwnedBlueprint(slug, auth);
   const warnings = scanFields(input);

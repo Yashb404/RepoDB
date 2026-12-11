@@ -1,16 +1,7 @@
-// Single source of truth for size limits. Used by Express (body), Zod (requests) and Mongoose (storage).
-// Field limits are in characters; the body limit is in bytes (it guards the parser itself).
+export { ANON_EXPIRIES, MAX_CHARS, MAX_REVISIONS, SIGNED_IN_EXPIRIES } from '@repodb/contract';
+
+// Single source of truth for server-only limits.
 export const BODY_LIMIT_BYTES = 128 * 1024;
-
-export const MAX_CHARS = {
-  title: 100,
-  message: 200,
-  schemaSql: 32 * 1024,
-  seedSql: 64 * 1024,
-  querySql: 16 * 1024,
-} as const;
-
-export const MAX_REVISIONS = 200;
 
 export const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days, fixed (not sliding)
 export const OAUTH_COOKIE_TTL_MS = 10 * 60 * 1000; // 10 minutes

@@ -1,7 +1,8 @@
+import type { Expiry, FieldWarning } from '@repodb/contract';
 import { useEffect, useRef, useState } from 'react';
-import type { ApiError, Expiry, FieldWarning } from '../api';
-import { useAuth } from '../auth';
-import type { FieldFinding } from '../secrets';
+import { useAuth } from '../core/auth';
+import type { ApiError } from '../core/errors';
+import type { FieldFinding } from '../core/secrets';
 import { ErrorBanner } from './ErrorBanner';
 import { FindingList } from './Findings';
 

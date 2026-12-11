@@ -1,0 +1,67 @@
+# Frontend Architecture & Contract
+
+This guide explains how to build, restyle, or replace the RepoDB UI by importing [`client/src/core/`](../client/src/core/) and [`@repodb/contract`](../packages/contract/) without touching the server or business logic.
+
+## 1. Routes the frontend must serve
+
+All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`) and are re-exported from `client/src/core/route.ts`:
+
+| Path | Builder | Purpose |
+|---|---|---|
+| `/` | `landingPath` | Public landing page. Must **not** load PGlite or the Web Worker. |
+| `/new` (`?preset=<id>`) | `playgroundPath(preset?)` | Scratch SQL workspace with presets. |
+| `/b/:slug` (`?rev=N`) | `blueprintPath(slug, rev, 'sql')` | Blueprint SQL tab (view/run, owner save revision, fork). |
+| `/b/:slug/history` | `blueprintPath(slug, undefined, 'history')` | Revision commit list. |
+| `/b/:slug/compare?base=&head=` | `blueprintPath(slug, undefined, 'compare', { base, head })` | Line diff between any two revisions. |
+| `/b/:slug/settings` | `blueprintPath(slug, undefined, 'settings')` | Owner-only settings (sharing, key regen, claim, attribution, delete). |
+| `/me` | `dashboardPath` | User dashboard (signed in) or localStorage list + sign-in CTA (signed out). |
+| `/settings` | `accountPath` | Account profile, sign-out, and account deletion. |
+
+- After GitHub OAuth sign-in, the server redirects to any path matching `RETURN_TO_PATTERN` (from `@repodb/contract`).
+- On OAuth failure, the server redirects to `/?auth_error=<denied|state|github>` (`AUTH_ERROR_CODES`). Strip `auth_error` with `history.replaceState` after displaying the banner.
+
+## 2. How auth works from the browser
+
+- **Sign-in:** Full-page navigation (`<a href={signInHref(returnTo)}>`) to `/api/auth/github/start?returnTo=...`. Never `fetch()`.
+- **Session:** `HttpOnly`, `SameSite=Lax`, `Path=/` cookie (`__Host-repodb_session` on HTTPS, `repodb_session` on HTTP), sent automatically on same-origin requests.
+- **Owner keys:** Sent in `Authorization: Bearer <token>` when editing/deleting anonymously or claiming a blueprint.
+- **CSRF:** Unsafe methods (`POST`, `PATCH`, `DELETE`) carrying the session cookie must be same-origin (`Origin` or `Sec-Fetch-Site: same-origin`).
+- **Feature flag:** `GET /api/auth/me` returns `{ enabled, user }`. When `enabled === false`, hide all sign-in UI.
+
+## 3. The headless core API (`client/src/core/`)
+
+### Hooks (`client/src/core/hooks/`)
+- `useAuth()` — Returns `{ loading, enabled, user }`; loads `/api/auth/me` once at startup.
+- `useLinkNotice()` — Returns `{ show, pendingCount, dismiss }` for unlinked localStorage blueprints when signed in.
+- `useBlueprint(slug, rev)` — Loads a blueprint, tracks dirty SQL state, ownership (`localKey || ownedByYou`), busy state, `ApiError`, and exposes `actions`: `saveRevision`, `fork`, `remove`, `linkToAccount`, `regenerateKey`, `forgetLocalKey`, `setAttribution`.
+- `useRevisions(slug, enabled)` — Fetches `GET /api/blueprints/:slug/revisions` metadata (`{ revList }`).
+- `useCompare(slug, base, head)` — Fetches both revisions in parallel and returns `{ state: 'loading'|'single'|'missing'|'failed'|'ready', base, head, diff: InputDiff, revisions }`. `InputDiff` contains `{ added, removed, fields: FieldDiff[] }`, where each `FieldDiff` has `{ field, added, removed, hunks }` and each hunk line has `{ kind: 'add'|'del'|'ctx', text, oldNo, newNo }`.
+- `useMyBlueprints()` — Returns `{ enabled, authLoading, user, serverList, localEntries, unlinked, error, claimStatus, claiming, linkAll, reload }`.
+- `usePlaygroundSave()` — Returns `{ saving, error, clearError, save }` for creating a new blueprint from `/new`.
+- `useAccount()` — Returns `{ enabled, loading, user, count, busy, error, signOut, deleteAccount, refreshAuth }`.
+- `useEngine()` (`core/runner/useEngine.ts`) — Manages the PGlite Web Worker lifecycle, spare worker warm-up, `run`, and `stop`.
+
+### Plain async actions (`client/src/core/actions/`)
+Every action takes `ctx: { api: ApiClient, storage?: StorageLike }` plus arguments, has no React dependency, and returns data or throws `ApiError`:
+- `saveNewBlueprint(ctx, input, title, expiry): Promise<Created>` — Pre-scans for BLOCK secrets, creates blueprint, saves owner key in `storage`.
+- `saveRevision(ctx, slug, input, message, ownedByYou): Promise<AddRevisionResult>` — Pre-scans and saves a new immutable revision using local key or session.
+- `forkBlueprint(ctx, slug, rev, expiry, title, editedInput?): Promise<Created>` — Forks a revision; if `editedInput` is given, pre-scans it and appends revision 2 (`"Edits made before forking"`).
+- `deleteBlueprint(ctx, slug, ownedByYou): Promise<void>` — Deletes the blueprint on the server and forgets the local key.
+- `linkToAccount(ctx, slug): Promise<{ slug: string }>` — Claims an anonymous blueprint using its stored owner key.
+- `linkAll(ctx, entries): Promise<{ linked: number; skipped: number }>` — Sequentially claims local entries and forgets any that return `404`.
+- `regenerateKey(ctx, slug, title, ownedByYou): Promise<string>` — Rotates the owner key and updates `storage`.
+- `setAttribution(ctx, slug, showAuthor): Promise<{ slug: string; showAuthor: boolean }>` — Toggles public `@login` display.
+- `signOut(ctx): Promise<void>` — Calls `POST /api/auth/logout`.
+- `deleteAccount(ctx): Promise<void>` — Calls `DELETE /api/me`.
+
+## 4. Hard constraints
+
+1. **CSP (`client/csp.ts`):** No inline scripts, no third-party network origins (`connect-src 'self'`), no CDN fonts (`font-src 'self' data:`), avatars only from `https://avatars.githubusercontent.com`.
+2. **Lazy PGlite:** `useEngine()` must stay behind a `React.lazy` boundary (`WorkspaceShell`) so `/` never downloads PGlite `.wasm` or the worker script.
+3. **No auto-run:** SQL must only execute when the user explicitly clicks Run or presses Ctrl/Cmd+Enter.
+4. **One-time keys:** Owner keys are shown once on create/fork/regenerate and never logged.
+
+## 5. The test split
+
+- **Vitest (`client/test/`):** Tests `core/`, `actions/`, `route.ts`, `auth.ts`, `diff`, and golden SQL execution against a real spawned API (`globalSetup.ts`). Independent of markup/styling.
+- **Playwright (`client/e2e/`):** Relies on accessible roles and labels (`▶ Run`, `Save & share`, `Save & get link`, `Fork`, `Fork with my edits`, `Save revision`, `Revision message`, `Query SQL`, `Seed SQL`, `Schema SQL`, `Where your SQL runs`, `● Postgres 19`, `Settings`, `History`, `Delete blueprint`, `Delete account`, `Share`, `Blueprint`, `Revisions`). Any redesign must preserve these accessible names or update the E2E specs alongside it.

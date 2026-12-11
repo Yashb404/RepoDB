@@ -30,6 +30,7 @@ Every test citation uses the exact `file › describe › test name` from the so
 | S10 | CSRF `sameOrigin` middleware | — | `server/test/auth.test.ts › CSRF sameOrigin middleware › blocks cross-site session writes and allows matching Origin or Bearer-only requests` | — | [DESIGN.md](DESIGN.md#mutation-checks-deliberate-breaks--the-test-that-must-fail) (CSRF ✔) |
 | S11 | Open-redirect allow-list (`isSafeReturnPath`) | `server/test/github.test.ts › isSafeReturnPath › rejects open redirects, traversal, bad rev, and oversized strings` | `server/test/auth.test.ts › GET /api/auth/github/start › sanitizes unsafe returnTo to /` | — | [DESIGN.md](DESIGN.md#mutation-checks-deliberate-breaks--the-test-that-must-fail) (`isSafeReturnPath` ✔) |
 | S12 | Landing page loads without PGlite engine | `client/test/route.test.ts › parseRoute › matches landing, playground, dashboard, and account settings` | — | `client/e2e/accounts.spec.ts › landing loads without PGlite wasm or worker requests and navigates to /new` | [DESIGN.md](DESIGN.md#mutation-checks-deliberate-breaks--the-test-that-must-fail) (static `useEngine` ✔) |
+| D1 | Compare any two revisions (line diff per SQL field) | `client/test/diff.test.ts › diffInputs › handles pure add, pure delete, and middle modification with context`, `client/test/diff.test.ts › diffInputs › property: applying generated hunks to normalized base yields normalized head` | — | `client/e2e/compare.spec.ts › compares two revisions from History and updates URL when selects change` | — |
 
 ---
 

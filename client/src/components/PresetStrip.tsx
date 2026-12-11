@@ -1,4 +1,4 @@
-import type { Preset } from '../presets';
+import type { Preset } from '../core/presets';
 import { stagger } from '../stagger';
 
 type Props = { presets: Preset[]; activeId: string | null; onPick: (preset: Preset) => void };

@@ -1,4 +1,5 @@
-import type { ApiError, FieldWarning } from '../api';
+import type { FieldWarning } from '@repodb/contract';
+import type { ApiError } from '../core/errors';
 import { FindingList } from './Findings';
 
 // Shows an API error in plain words, with the extra detail some codes carry.

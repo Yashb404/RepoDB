@@ -23,4 +23,46 @@ export default defineConfig(
       ],
     },
   },
+  {
+    files: ['client/src/core/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['**/ui/**', '**/ui', '**/components/**', '**/pages/**'], message: 'client/src/core must stay headless (no UI/component/page imports).' },
+          ],
+          paths: [
+            { name: 'react-dom', message: 'client/src/core must not import react-dom.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['client/src/ui/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['**/core/**'], message: 'client/src/ui must stay pure presentational (no core imports).' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['client/src/pages/**/*.{ts,tsx}', 'client/src/components/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['**/core/api', '**/core/ownership'], message: 'pages and components must go through core/actions and core/hooks, not core/api or core/ownership.' },
+          ],
+        },
+      ],
+    },
+  },
 );

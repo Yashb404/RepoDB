@@ -1,48 +1,31 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError } from '../api';
-import { refreshAuth, signInHref, signOut, useAuth } from '../auth';
 import { ErrorBanner } from '../components/ErrorBanner';
-import { navigate } from '../route';
+import { signInHref } from '../core/auth';
+import { useAccount } from '../core/hooks';
+import { accountPath, landingPath, navigate } from '../core/route';
 import { Avatar, Button, Card, ConfirmDangerDialog, PageHeader } from '../ui';
 import { NotFound } from './NotFound';
 
 export function AccountPage() {
-  const { enabled, loading, user } = useAuth();
-  const [count, setCount] = useState<number | null>(null);
+  const { enabled, loading, user, count, busy, error, signOut, deleteAccount, refreshAuth } = useAccount();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
 
   useEffect(() => {
     if (!loading && !user && enabled) {
-      window.location.href = signInHref('/settings');
+      window.location.href = signInHref(accountPath);
     }
   }, [loading, user, enabled]);
-
-  useEffect(() => {
-    if (!user) return;
-    api
-      .myBlueprints()
-      .then((list) => setCount(list.length))
-      .catch(() => {});
-  }, [user]);
 
   if (loading) return <p className="label px-1 py-6">Loading account…</p>;
   if (!enabled) return <NotFound />;
   if (!user) return <p className="label px-1 py-6">Redirecting to sign-in…</p>;
 
-  async function deleteAccount() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.deleteAccount();
-      setConfirmOpen(false);
-      navigate('/');
-      await refreshAuth();
-    } catch (err) {
-      setError(err instanceof ApiError ? err : new ApiError('INTERNAL', 0, String(err)));
-      setBusy(false);
-    }
+  async function handleDelete() {
+    const ok = await deleteAccount();
+    if (!ok) return;
+    setConfirmOpen(false);
+    navigate(landingPath);
+    await refreshAuth();
   }
 
   return (
@@ -62,7 +45,7 @@ export function AccountPage() {
             </p>
           </div>
         </div>
-        <Button variant="secondary" onClick={() => void signOut().then(() => navigate('/'))}>
+        <Button variant="secondary" onClick={() => void signOut().then(() => navigate(landingPath))}>
           Sign out
         </Button>
       </Card>
@@ -85,7 +68,7 @@ export function AccountPage() {
         confirmWord={user.login}
         confirmLabel="Delete account"
         busy={busy}
-        onConfirm={deleteAccount}
+        onConfirm={handleDelete}
       />
     </div>
   );

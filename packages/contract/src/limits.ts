@@ -1,0 +1,16 @@
+// Single source of truth for field limits and expiry options shared by server and client.
+export const MAX_CHARS = {
+  title: 100,
+  message: 200,
+  schemaSql: 32 * 1024,
+  seedSql: 64 * 1024,
+  querySql: 16 * 1024,
+} as const;
+
+export const MAX_REVISIONS = 200;
+
+export const ANON_EXPIRIES = ['1h', '24h', '7d', '30d'] as const;
+export const SIGNED_IN_EXPIRIES = [...ANON_EXPIRIES, '90d'] as const;
+
+export type AnonExpiry = (typeof ANON_EXPIRIES)[number];
+export type Expiry = (typeof SIGNED_IN_EXPIRIES)[number];

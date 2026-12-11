@@ -1,5 +1,5 @@
-import { useAuth, signInHref } from '../auth';
-import { blueprintPath } from '../route';
+import { useAuth, signInHref } from '../core/auth';
+import { blueprintPath } from '../core/route';
 import { Button, CopyField, Dialog, SecretField } from '../ui';
 
 export function CreatedDialog({
