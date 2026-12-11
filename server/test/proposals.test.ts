@@ -194,6 +194,13 @@ describe('proposals API', () => {
     expect((await strangerSession.get(`/api/blueprints/${parent.slug}/proposals`)).status).toBe(403);
     expect((await strangerSession.get(`/api/blueprints/${parent.slug}/proposals/1`)).status).toBe(403);
     expect((await strangerSession.post(`/api/blueprints/${parent.slug}/proposals/1/accept`).set('Origin', ORIGIN)).status).toBe(403);
+
+    // Proposals are private: a stranger cannot tell which proposal numbers exist (1 exists, 99 does not).
+    const existing = await strangerSession.get(`/api/blueprints/${parent.slug}/proposals/1`);
+    const missing = await strangerSession.get(`/api/blueprints/${parent.slug}/proposals/99`);
+    expect(missing.status).toBe(existing.status);
+    expect(missing.body.error.code).toBe(existing.body.error.code);
+    expect(missing.body.error.message).toBe(existing.body.error.message);
   });
 
   it('rejects non-direct forks (fork-of-fork) and unrelated blueprints with 400', async () => {

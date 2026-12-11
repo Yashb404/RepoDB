@@ -25,7 +25,12 @@ const DEFAULTS: Options = { maxRetries: 25, readLatestRev: readLatestRevFromDb }
 const jitter = () => new Promise((resolve) => setTimeout(resolve, 5 + Math.random() * 15));
 
 /**
- * Gap-free revision allocator without auth: used by both addRevision and proposal accept.
+ * Gap-free revision numbers under concurrency, without a counter. No auth here: callers check
+ * ownership first (addRevision below; acceptProposal in services/proposals.ts).
+ *   read the highest rev -> insert rev+1 -> if another writer took that number (E11000 on the
+ *   unique {blueprintId, rev} index), wait a little and try again -> then $max latestRev.
+ * A counter incremented *before* the insert would burn a number every time the insert failed
+ * afterwards (validation, crash), leaving permanent gaps. Here the unique index is the only truth.
  */
 export async function appendRevision(
   blueprint: { _id: Types.ObjectId; slug: string; expiresAt: Date },

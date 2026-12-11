@@ -148,16 +148,16 @@ export async function getProposal(parentSlug: string, num: number, auth: OwnerAu
   if (!parent) throw notFound();
 
   const proposal = await Proposal.findOne({ parentId: parent._id, number: num, ...notExpired() }).lean();
-  if (!proposal) throw notFound();
 
-  let authorized = isOwnerOf(parent, auth);
-  if (!authorized) {
-    const fork = await Blueprint.findOne({ slug: proposal.fromSlug, ...notExpired() }).lean();
-    if (fork && isOwnerOf(fork, auth)) authorized = true;
+  // Authorize before revealing existence: anyone who is neither the parent owner nor this proposal's
+  // fork owner gets the same 403 whether or not proposal #num exists, so numbers can't be probed.
+  if (!isOwnerOf(parent, auth)) {
+    const fork = proposal ? await Blueprint.findOne({ slug: proposal.fromSlug, ...notExpired() }).lean() : null;
+    if (!fork || !isOwnerOf(fork, auth)) {
+      throw new AppError('FORBIDDEN', 'You do not have access to this proposal');
+    }
   }
-  if (!authorized) {
-    throw new AppError('FORBIDDEN', 'You do not have access to this proposal');
-  }
+  if (!proposal) throw notFound();
 
   return {
     number: proposal.number,

@@ -157,6 +157,7 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | Skip revert to `open` on `appendRevision` failure in `acceptProposal` | `proposals › accept at 200-revision cap returns 409 and reverts proposal to open` | 2026-12-11 ✔ |
 | Allow fork key to accept on parent | `proposals › auth matrix: strangers, wrong keys, and unrelated sessions are rejected with 401/403` | 2026-12-11 ✔ |
 | Don't delete proposals in `deleteBlueprint` | `proposals › expiry, parent delete (zero orphans), NoSQL injection, and log redaction` | 2026-12-11 ✔ |
+| `getProposal` checks existence before auth (404 vs 403 lets strangers count proposals) | `proposals › auth matrix…` (existing #1 and missing #99 give the same 403) | 2026-12-11 ✔ |
 | `useCompare` returns the previous diff while new revisions load | E2E `compare › compares two revisions…` (fetches held: old diff must not show) | 2026-12-11 ✔ |
 | Link banner counts every local slug, not just unlinked ones | E2E `accounts › sign-in, claim anonymous blueprint…` (no banner after Link all) | 2026-12-11 ✔ |
 | Remove `total > LOCAL_LINK_MAX_BYTES` check in `decodeLocalLink` | `localLink › aborts a 50 MB compression bomb quickly with too-large` | 2026-12-11 ✔ |
