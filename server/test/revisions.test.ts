@@ -89,7 +89,7 @@ describe('POST /api/blueprints/:slug/revisions', () => {
     // A reader that always reports a stale max rev simulates losing every race: rev 2 is taken each time.
     await post(slug, bearer(ownerToken));
     const staleReader = async () => 1;
-    await expect(addRevision(slug, ownerToken, { ...v2 }, { maxRetries: 2, readLatestRev: staleReader })).rejects.toMatchObject({
+    await expect(addRevision(slug, { token: ownerToken }, { ...v2 }, { maxRetries: 2, readLatestRev: staleReader })).rejects.toMatchObject({
       code: 'CONFLICT',
     });
     expect(await Revision.countDocuments()).toBe(2);
@@ -104,7 +104,7 @@ describe('POST /api/blueprints/:slug/revisions', () => {
     );
     await Blueprint.updateOne({ _id: bp._id }, { $set: { latestRev: 10 } });
     const slowWriter = async () => 4; // it read the max rev back when it was 4
-    const result = await addRevision(slug, ownerToken, { ...v2 }, { readLatestRev: slowWriter });
+    const result = await addRevision(slug, { token: ownerToken }, { ...v2 }, { readLatestRev: slowWriter });
     expect(result.rev).toBe(5);
     expect((await Blueprint.findById(bp._id).orFail()).latestRev).toBe(10);
   });

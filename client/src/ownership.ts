@@ -57,3 +57,9 @@ export function forgetOwner(slug: string): void {
   delete owned[slug];
   write(owned);
 }
+
+export function listOwned(): Array<{ slug: string } & OwnedEntry> {
+  return Object.entries(read())
+    .map(([slug, entry]) => ({ slug, ...entry }))
+    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+}

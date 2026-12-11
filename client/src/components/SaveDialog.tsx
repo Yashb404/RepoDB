@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ApiError, Expiry, FieldWarning } from '../api';
+import { useAuth } from '../auth';
 import type { FieldFinding } from '../secrets';
 import { ErrorBanner } from './ErrorBanner';
 import { FindingList } from './Findings';
@@ -14,7 +15,7 @@ type Props = {
   onSave: (choice: { title: string; expiry: Expiry }) => void;
 };
 
-const EXPIRIES: { value: Expiry; label: string }[] = [
+const BASE_EXPIRIES: { value: Expiry; label: string }[] = [
   { value: '1h', label: '1 hour' },
   { value: '24h', label: '24 hours' },
   { value: '7d', label: '7 days' },
@@ -23,9 +24,12 @@ const EXPIRIES: { value: Expiry; label: string }[] = [
 
 // Native <dialog>: focus trapping, Esc and the backdrop come from the browser.
 export function SaveDialog({ open, defaultTitle, findings, busy, error, onCancel, onSave }: Props) {
+  const { enabled, user } = useAuth();
   const dialog = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState(defaultTitle);
   const [expiry, setExpiry] = useState<Expiry>('7d');
+
+  const expiries = user ? [...BASE_EXPIRIES, { value: '90d' as Expiry, label: '90 days' }] : BASE_EXPIRIES;
 
   useEffect(() => {
     const el = dialog.current;
@@ -67,20 +71,31 @@ export function SaveDialog({ open, defaultTitle, findings, busy, error, onCancel
 
         <fieldset>
           <legend className="label">Link expires after</legend>
-          <div className="mt-1.5 grid grid-cols-4 gap-2">
-            {EXPIRIES.map((option) => (
+          <div className={`mt-1.5 grid gap-2 ${user ? 'grid-cols-5' : 'grid-cols-4'}`}>
+            {expiries.map((option) => (
               <label
                 key={option.value}
                 className={`cursor-pointer border px-2 py-1.5 text-center text-[12px] ${
                   expiry === option.value ? 'border-signal bg-signal/15 text-chalk' : 'border-rule text-chalk-dim hover:border-chalk-faint'
                 }`}
               >
-                <input type="radio" name="expiry" value={option.value} checked={expiry === option.value} onChange={() => setExpiry(option.value)} className="sr-only" />
+                <input
+                  type="radio"
+                  name="expiry"
+                  value={option.value}
+                  checked={expiry === option.value}
+                  onChange={() => setExpiry(option.value)}
+                  className="sr-only"
+                />
                 {option.label}
               </label>
             ))}
           </div>
         </fieldset>
+
+        {enabled && !user && (
+          <p className="text-[11px] text-chalk-faint">Signed-in saves stay editable from any device and can last 90 days.</p>
+        )}
 
         {blocking.length > 0 && (
           <div role="alert" className="border-l-2 border-fault bg-fault/8 px-3 py-2 text-[12px]">

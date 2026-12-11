@@ -1,9 +1,12 @@
 import { scan } from '@repodb/scanner';
+import type { Types } from 'mongoose';
 import { AppError, notFound } from '../errors.js';
+import type { OwnerAuth } from '../lib/auth.js';
 import { hashToken, newOwnerToken, newSlug, tokenMatches } from '../lib/capabilities.js';
 import { isDuplicateKey, notExpired } from '../lib/mongo.js';
 import { Blueprint } from '../models/blueprint.js';
 import { Revision } from '../models/revision.js';
+import { User } from '../models/user.js';
 import { EXPIRY_MS, type CreateBlueprintInput } from '../schemas.js';
 
 const SQL_FIELDS = ['schemaSql', 'seedSql', 'querySql'] as const;
@@ -38,6 +41,7 @@ export async function createBlueprint(
   input: CreateBlueprintInput,
   deps: Deps = { generateSlug: newSlug },
   forkedFrom: ForkedFrom | null = null,
+  ownerUserId: Types.ObjectId | null = null,
 ) {
   const warnings = scanFields(input); // throws before anything is written
   const ownerToken = newOwnerToken();
@@ -50,6 +54,7 @@ export async function createBlueprint(
       blueprint = await Blueprint.create({
         slug: deps.generateSlug(),
         ownerTokenHash: hashToken(ownerToken),
+        ownerUserId,
         title: input.title,
         latestRev: 1,
         forkedFrom,
@@ -81,14 +86,22 @@ export async function createBlueprint(
   return { slug: blueprint.slug, ownerToken, rev: 1, expiresAt, warnings };
 }
 
-export async function getBlueprint(slug: string, rev?: number) {
+export async function getBlueprint(slug: string, rev?: number, viewerUserId: Types.ObjectId | null = null) {
   const blueprint = await Blueprint.findOne({ slug, ...notExpired() }).lean();
   if (!blueprint) throw notFound();
 
   const revision = await Revision.findOne({ blueprintId: blueprint._id, rev: rev ?? blueprint.latestRev, ...notExpired() }).lean();
   if (!revision) throw notFound();
 
-  // An explicit allow-list of fields: ownerTokenHash and internal ids never leave the server.
+  let author: { login: string; avatarUrl: string | null } | null = null;
+  if (blueprint.showAuthor && blueprint.ownerUserId) {
+    const owner = await User.findById(blueprint.ownerUserId).select('login avatarUrl').lean();
+    if (owner) {
+      author = { login: owner.login, avatarUrl: owner.avatarUrl ?? null };
+    }
+  }
+
+  // An explicit allow-list of fields: ownerTokenHash, ownerUserId, and internal ids never leave the server.
   return {
     slug: blueprint.slug,
     title: blueprint.title,
@@ -96,6 +109,8 @@ export async function getBlueprint(slug: string, rev?: number) {
     latestRev: blueprint.latestRev,
     forkCount: blueprint.forkCount,
     forkedFrom: blueprint.forkedFrom ?? null,
+    ownedByYou: Boolean(viewerUserId && blueprint.ownerUserId && blueprint.ownerUserId.equals(viewerUserId)),
+    author,
     expiresAt: blueprint.expiresAt,
     createdAt: revision.createdAt,
     message: revision.message,
@@ -106,11 +121,14 @@ export async function getBlueprint(slug: string, rev?: number) {
   };
 }
 
-/** Load a live blueprint and check the caller's owner token. 404 if missing/expired, 403 if the token is wrong. */
-export async function loadOwnedBlueprint(slug: string, token: string) {
+/** Load a live blueprint and check the caller's owner token or session. 404 if missing/expired, 403 if neither matches. */
+export async function loadOwnedBlueprint(slug: string, auth: OwnerAuth) {
   const blueprint = await Blueprint.findOne({ slug, ...notExpired() });
   if (!blueprint) throw notFound();
-  if (!tokenMatches(token, blueprint.ownerTokenHash)) {
+
+  const tokenOk = auth.token !== undefined && tokenMatches(auth.token, blueprint.ownerTokenHash);
+  const userOk = auth.userId !== undefined && blueprint.ownerUserId != null && blueprint.ownerUserId.equals(auth.userId);
+  if (!tokenOk && !userOk) {
     throw new AppError('FORBIDDEN', 'This owner token does not match the blueprint');
   }
   return blueprint;
@@ -128,14 +146,18 @@ export async function listRevisions(slug: string) {
 }
 
 /** Hard delete. Blueprint first: every read goes through it, so its revisions become unreachable at once. */
-export async function deleteBlueprint(slug: string, token: string): Promise<void> {
-  const blueprint = await loadOwnedBlueprint(slug, token);
+export async function deleteBlueprint(slug: string, auth: OwnerAuth): Promise<void> {
+  const blueprint = await loadOwnedBlueprint(slug, auth);
   await Blueprint.deleteOne({ _id: blueprint._id });
   await Revision.deleteMany({ blueprintId: blueprint._id });
 }
 
 /** Copy one revision's SQL into a brand-new blueprint (rev 1, new token). The parent can be deleted later without affecting it. */
-export async function forkBlueprint(slug: string, input: { rev?: number | undefined; expiry: CreateBlueprintInput['expiry'] }) {
+export async function forkBlueprint(
+  slug: string,
+  input: { rev?: number | undefined; expiry: CreateBlueprintInput['expiry'] },
+  ownerUserId: Types.ObjectId | null = null,
+) {
   const source = await getBlueprint(slug, input.rev); // same 404 rules as reading
   const created = await createBlueprint(
     {
@@ -148,8 +170,56 @@ export async function forkBlueprint(slug: string, input: { rev?: number | undefi
     },
     undefined,
     { slug, rev: source.rev },
+    ownerUserId,
   );
   // Best-effort counter for display only. If the parent expired in between, nothing to update.
   await Blueprint.updateOne({ slug, ...notExpired() }, { $inc: { forkCount: 1 } });
   return created;
+}
+
+/** Atomically links an anonymous blueprint to an account, proven by its owner token. */
+export async function claimBlueprint(slug: string, userId: Types.ObjectId, token: string): Promise<{ slug: string }> {
+  const bp = await Blueprint.findOne({ slug, ...notExpired() }).select('_id ownerTokenHash ownerUserId').lean();
+  if (!bp) throw notFound();
+  if (!tokenMatches(token, bp.ownerTokenHash)) {
+    throw new AppError('FORBIDDEN', 'This owner token does not match the blueprint');
+  }
+  if (bp.ownerUserId) {
+    if (bp.ownerUserId.equals(userId)) return { slug };
+    throw new AppError('CONFLICT', 'This blueprint is already linked to another account');
+  }
+
+  const updated = await Blueprint.findOneAndUpdate(
+    { _id: bp._id, ownerUserId: null, ...notExpired() },
+    { $set: { ownerUserId: userId } },
+    { returnDocument: 'after' },
+  ).lean();
+
+  if (!updated) {
+    const current = await Blueprint.findOne({ _id: bp._id, ...notExpired() }).select('ownerUserId').lean();
+    if (!current) throw notFound();
+    if (current.ownerUserId?.equals(userId)) return { slug };
+    throw new AppError('CONFLICT', 'This blueprint is already linked to another account');
+  }
+
+  return { slug };
+}
+
+/** Generates a new owner key and immediately invalidates the previous one. */
+export async function regenerateOwnerKey(slug: string, auth: OwnerAuth): Promise<{ ownerToken: string }> {
+  const bp = await loadOwnedBlueprint(slug, auth);
+  const ownerToken = newOwnerToken();
+  await Blueprint.findOneAndUpdate({ _id: bp._id, ...notExpired() }, { $set: { ownerTokenHash: hashToken(ownerToken) } });
+  return { ownerToken };
+}
+
+/** Toggles public GitHub attribution on a blueprint (session owner only). */
+export async function setShowAuthor(slug: string, userId: Types.ObjectId, showAuthor: boolean) {
+  const bp = await Blueprint.findOne({ slug, ...notExpired() }).select('_id ownerUserId').lean();
+  if (!bp) throw notFound();
+  if (!bp.ownerUserId || !bp.ownerUserId.equals(userId)) {
+    throw new AppError('FORBIDDEN', 'Link this blueprint to your account first');
+  }
+  await Blueprint.updateOne({ _id: bp._id }, { $set: { showAuthor } });
+  return { slug, showAuthor };
 }

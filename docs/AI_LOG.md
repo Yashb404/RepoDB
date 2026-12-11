@@ -115,6 +115,31 @@ One entry per real development activity. Fill in each field from what actually h
 
 ---
 ![Graph generated](image.png)
+## Entry 5: Impact analysis before adding session-based ownership
+
+- **Date / hour:** 2026-12-11
+- **Task:** Before adding optional GitHub sign-in, find everything affected if the owner check `loadOwnedBlueprint(slug, token)` must accept either an owner token or a signed-in user.
+- **Files / packages in scope:** `server/` (services, controllers, `lib/auth.ts`, tests) and `client/` token handling.
+- **What I asked:** "Impact analysis: which files and tests are affected if loadOwnedBlueprint(slug, token) changes to accept either a token or a session user?"
+- **What it returned (pasted, trimmed):** The definition at `services/blueprints.ts:110-117`. Two call sites, in `deleteBlueprint` (:132) and `addRevision` (`services/revisions.ts:34`), reached from the `remove` and `createRevision` controllers (:48, :35/:37). There is no session concept yet. Affected tests: `blueprints.test.ts`, `revisions.test.ts`, `http-contract.test.ts`, `capabilities.test.ts` (only if the token path is refactored), and probably not `forks-and-delete.test.ts`. Risks: keep the 401 before any database read, and make sure a session user is checked against the blueprint's owner, not just accepted. It began its planning workflow first, was blocked from running `grep`, then stopped and answered from the files it had read.
+- **What I verified, and how:** `grep -rn "loadOwnedBlueprint\|addRevision(\|deleteBlueprint(" server`, `grep -n "403\|401" server/test/*.ts`, and reading the lines it cited.
+
+  | Claim | Verdict |
+  |---|---|
+  | Definition and both call sites, with line numbers | Correct |
+  | Controller lines 35, 37, 48; `bearerToken` returns 401 before the database | Correct |
+  | No session or user concept exists yet | Correct |
+  | `blueprints.test.ts` has delete/403 tests | **Incorrect**: it has no 401/403 or Bearer assertions |
+  | `http-contract.test.ts` tests 401/403 | **Incorrect**: no owner-auth assertions there |
+  | `revisions.test.ts` is affected | Correct, but **incomplete**: it missed the two direct `addRevision(slug, ownerToken, …)` calls (lines 92, 107) that break at compile time on a signature change |
+  | `forks-and-delete.test.ts` "should keep passing" | **Understated**: it is one of only two files asserting owner 401/403 (lines 53, 93–96) |
+  | Risk: keep 401-before-DB; check the session user against the owner | Correct, and matches the plan |
+  | (Not mentioned) the client | **Gap**: `client/src/api.ts:51` only sends Bearer when it has a token, and `BlueprintPage.tsx:37` decides ownership from localStorage alone. Both must change for session ownership. |
+- **What I changed or rejected, and why:** Used the correct call-site map. Corrected the test list to the two files that really assert owner auth, plus the direct service calls. Added the client files it missed to the sign-in plan's scope.
+- **Outcome:** The server call graph was accurate and saved a manual trace. Its graph lookup returned results this time, unlike Entries 1–3. Its test-impact list was half wrong (two false positives, one understated, one missed set of direct calls), and it did not look at the client at all. So its call-site analysis can be trusted; its test-impact list needs a `grep` check before it is used.
+
+---
+
 ## Entry N: <short task name>
 
 - **Date / hour:**

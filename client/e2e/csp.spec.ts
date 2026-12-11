@@ -30,9 +30,17 @@ async function getCspViolations(page: Page): Promise<CspViolation[]> {
 
 const runButton = (page: Page) => page.getByRole('button', { name: /^▶ Run/ });
 
-test('zero CSP violations across presets, Stop, save, open, and fork', async ({ page }) => {
+test('zero CSP violations across landing, sign-in, presets, Stop, save, open, and fork', async ({ page }) => {
   await trackCspViolations(page);
   await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Open the playground' })).toBeVisible();
+
+  // Sign in via fake GitHub (also exercises avatar img-src under CSP)
+  await page.getByRole('link', { name: 'Sign in with GitHub' }).first().click();
+  await page.getByRole('link', { name: 'Continue as alice' }).click();
+  await expect(page.getByRole('button', { name: /@alice/ })).toBeVisible();
+
+  await page.goto('/new');
   await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
 
   // 1. Default JSONB preset
@@ -77,7 +85,7 @@ test('zero CSP violations across presets, Stop, save, open, and fork', async ({ 
 
 test('blocks outbound fetch with connect-src', async ({ page }) => {
   await trackCspViolations(page);
-  await page.goto('/');
+  await page.goto('/new');
   await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
 
   const failed = await page.evaluate(async () => {
@@ -96,7 +104,7 @@ test('blocks outbound fetch with connect-src', async ({ page }) => {
 
 test('blocks injected inline script execution', async ({ page }) => {
   await trackCspViolations(page);
-  await page.goto('/');
+  await page.goto('/new');
   await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
 
   const ran = await page.evaluate(() => {

@@ -53,12 +53,13 @@ Each milestone ships on its own and is tested and deployed before the next one s
 - [x] Owner deletes (hard delete of the blueprint and all revisions)
 - [x] Secret scanner: blocks obvious credentials (AWS keys, private keys, credentialed URIs) before upload and warns on token-like strings
 
-### M2: GitHub-style UX
-- [x] Repo-style header: title, slug, "forked from", fork count
-- [ ] Revision history as a commit list with messages
-- [ ] Side-by-side diff between any two revisions
-- [ ] "My blueprints" page, kept in your browser only (no accounts)
+### M2: GitHub-style UX & optional accounts
+- [x] Landing page (`/`), code-split from the PGlite workspace (`/new`) so `/` loads no Postgres WASM
+- [x] Repo-style blueprint pages (`/b/:slug`): SQL, History, and Settings tabs
+- [x] Revision history as a commit list with messages (`GET /api/blueprints/:slug/revisions`)
 - [x] Cancel a runaway query
+- [x] Optional GitHub sign-in (PKCE S256 + `state`): edit/delete from any device, 90-day expiry, private `/me` dashboard, claim anonymous blueprints, regenerate owner keys, optional attribution, and account deletion
+- [x] Strict production CSP verified end to end (blocks outbound `fetch` and inline scripts)
 
 ### M3: Proposals (merge, PR-style)
 - [ ] Fork owner opens a proposal back to the parent
@@ -157,9 +158,10 @@ sequenceDiagram
 
 | Collection | Fields (abridged) | Indexes |
 |---|---|---|
-| `blueprints` | `slug`, `ownerTokenHash`, `title`, `latestRev`, `forkCount`, `forkedFrom {slug, rev}`, `expiresAt`, `createdAt` | unique `slug`; TTL `expiresAt` |
+| `blueprints` | `slug`, `ownerTokenHash`, `ownerUserId`, `showAuthor`, `title`, `latestRev`, `forkCount`, `forkedFrom {slug, rev}`, `expiresAt`, `createdAt` | unique `slug`; partial `{ownerUserId, createdAt}`; TTL `expiresAt` |
 | `revisions` | `blueprintId`, `rev`, `schemaSql`, `seedSql`, `querySql`, `message`, `warnings[{rule, line}]`, `expiresAt` | unique `{blueprintId, rev}`; TTL `expiresAt` |
-| `proposals` | `parentBlueprintId`, `number`, `fromSlug`, `fromRev`, `baseRev`, `title`, SQL snapshot, `status`, `expiresAt` | unique `{parentBlueprintId, number}`; TTL `expiresAt` |
+| `users` | `githubId`, `login`, `name`, `avatarUrl`, `lastLoginAt`, `createdAt` | unique `githubId` |
+| `sessions` | `tokenHash`, `userId`, `expiresAt`, `createdAt` | unique `tokenHash`; `userId`; TTL `expiresAt` |
 | `ratelimits` | `key` (limiter:ip:time-bucket), `count`, `resetAt` | unique `key`; TTL `resetAt` |
 
 - **Expiry** is set at creation and never changes. Revisions and proposals copy it from their blueprint. MongoDB's TTL monitor deletes expired documents, but it can lag by about a minute, so **every read also filters `expiresAt > now`**.
@@ -172,15 +174,21 @@ All routes are under `/api`. The owner token goes in `Authorization: Bearer <tok
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | `/blueprints` | – | Create (rev 1). Returns `slug` and `ownerToken` **once**. |
-| GET | `/blueprints/:slug?rev=N` | – | Latest or a specific revision |
+| POST | `/blueprints` | – / session | Create (rev 1). Returns `slug` and `ownerToken` **once**. (`90d` requires session.) |
+| GET | `/blueprints/:slug?rev=N` | – / session | Latest or a specific revision (`ownedByYou`, `author` when enabled) |
+| PATCH | `/blueprints/:slug` | session owner | Toggle `showAuthor` attribution |
 | GET | `/blueprints/:slug/revisions` | – | Revision history (metadata only, max 200) |
-| POST | `/blueprints/:slug/revisions` | owner | New immutable revision |
-| POST | `/blueprints/:slug/forks` | – | Fork a revision into a new blueprint |
-| DELETE | `/blueprints/:slug` | owner | Hard delete |
-| POST | `/blueprints/:slug/proposals` | fork owner | Open a proposal (M3) |
-| GET | `/blueprints/:slug/proposals` | owner | List proposals (M3) |
-| POST | `/blueprints/:slug/proposals/:n/accept` · `/decline` | owner | Resolve a proposal (M3) |
+| POST | `/blueprints/:slug/revisions` | owner (key or session) | New immutable revision |
+| POST | `/blueprints/:slug/forks` | – / session | Fork a revision into a new blueprint |
+| POST | `/blueprints/:slug/claim` | session + Bearer key | Atomically link an anonymous blueprint to your account |
+| POST | `/blueprints/:slug/key` | owner (key or session) | Regenerate owner key (invalidates old key immediately) |
+| DELETE | `/blueprints/:slug` | owner (key or session) | Hard delete |
+| GET | `/auth/me` | – | `{ enabled, user }` |
+| GET | `/auth/github/start?returnTo=` | – | 302 to GitHub OAuth with PKCE S256 and `state` |
+| GET | `/auth/github/callback?code&state` | oauth cookie | Exchange code, upsert user, set session cookie |
+| POST | `/auth/logout` | session | Delete session and clear cookie (204) |
+| GET | `/me/blueprints` | session | Caller's live blueprints, newest first, max 100 |
+| DELETE | `/me` | session | Delete user + all sessions, unlink blueprints (keys keep working) |
 
 There is deliberately **no list, search or "recent" endpoint**.
 
@@ -202,7 +210,29 @@ There is deliberately **no list, search or "recent" endpoint**.
 
 ## 7. Security design
 
-**Capability model, no accounts.** The 21-character random slug (nanoid) grants **read**. A 32-byte random owner token grants **write/delete**. The server stores only the token's SHA-256 and compares hashes with `crypto.timingSafeEqual`. Losing the token means losing ownership, by design.
+**Capability model + optional GitHub accounts.** The 21-character random slug (nanoid) grants **read**. A 32-byte random owner key grants **write/delete** (only its SHA-256 hash is stored, compared with `crypto.timingSafeEqual`). Signing in with GitHub adds account ownership on top:
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant S as RepoDB API
+  participant G as GitHub
+  B->>S: GET /api/auth/github/start?returnTo=...
+  S-->>B: 302 authorize (state, PKCE S256) + HttpOnly oauth cookie
+  B->>G: Approve
+  G-->>B: 302 /api/auth/github/callback?code&state
+  B->>S: GET callback (oauth cookie)
+  S->>G: POST /login/oauth/access_token (code_verifier, client_secret)
+  S->>G: GET /user (Bearer access_token)
+  Note over S: Upsert user by numeric githubId; discard access_token; store sha256(session)
+  S-->>B: 302 returnTo + HttpOnly session cookie (14d fixed)
+```
+
+- **Least privilege:** requests zero OAuth scopes (public profile only) and discards the GitHub access token immediately.
+- **Cookies:** `HttpOnly`, `SameSite=Lax`, `Path=/`, plus `Secure` and `__Host-` prefix on HTTPS (`*.vercel.app` is on the Public Suffix List).
+- **Two-layer CSRF:** `SameSite=Lax` cookies plus `middleware/sameOrigin.ts` checking `Origin === APP_ORIGIN` (or `Sec-Fetch-Site: same-origin` when `Origin` is absent) on unsafe methods carrying the session cookie.
+- **Open-redirect protection:** `returnTo` is validated against a strict path allow-list (`isSafeReturnPath`) on both `start` and `callback`.
+- **Attribution & key regeneration:** `showAuthor` is off by default; owner keys can be regenerated at any time (old key fails immediately).
 
 | Threat | Mitigation |
 |---|---|
@@ -218,7 +248,7 @@ There is deliberately **no list, search or "recent" endpoint**.
 | Clickjacking, sniffing, cross-origin calls | helmet defaults, `nosniff`, `frame-ancestors 'none'`, same-origin API (no CORS) |
 | Supply chain | Lockfile committed, PGlite pinned to an exact version, `npm audit` in CI, `.env.example` only |
 
-**Production CSP (planned):** `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`. `'unsafe-inline'` styles are an accepted trade-off: the code editor injects styles at runtime, and statically served HTML cannot carry per-request nonces.
+**Production CSP:** `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://github.com;`. `'unsafe-inline'` styles are an accepted trade-off: CodeMirror injects styles at runtime, and statically served HTML cannot carry per-request nonces. PGlite runs all presets with zero CSP violations without `'unsafe-eval'` or `worker-src blob:`.
 
 ## 8. Testing strategy
 
@@ -233,7 +263,12 @@ No mocks of the database or of Postgres: integration tests use a real `mongod` (
 | Golden | Preset blueprints executed in Node PGlite with exact expected output; covers every Postgres feature this README claims | Vitest, PGlite |
 | E2E smoke | Run a preset → save → open in a second browser context → fork → delete → 404; CSP blocks outbound fetch in the production build | Playwright |
 
-A story-to-test traceability matrix and measured numbers (PGlite cold start vs `docker run postgres`, scanner false-positive rate, concurrency results) will be added here as they are produced. _coming_
+See the [traceability matrix](docs/TRACEABILITY.md) (verified automatically by `npm test`) and the [mutation-check table](docs/DESIGN.md#mutation-checks-deliberate-breaks--the-test-that-must-fail).
+
+### Manual real-GitHub smoke checklist
+1. **Local (`npm run dev`, dev OAuth app):** sign in, save with 90-day expiry, open `/me`, toggle attribution and regenerate key in Settings, sign out, test Cancel on GitHub.
+2. **Production (prod OAuth app):** repeat the same steps.
+3. **DevTools check:** verify session cookie has `HttpOnly`, `SameSite=Lax`, `Path=/`, and (`Secure` + `__Host-repodb_session` in production).
 
 ## 9. Tech stack
 
@@ -261,7 +296,7 @@ Needs Node 22.12+ and Docker (for a local MongoDB). Any MongoDB works: set `MONG
 
 ```bash
 docker compose up -d        # local MongoDB on 127.0.0.1:27017
-cp .env.example .env
+cp .env.example .env        # optional: fill GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, APP_ORIGIN for sign-in
 npm install
 npm run dev                 # web app on http://localhost:5173, API on :3000 (Vite proxies /api)
 ```
@@ -284,7 +319,10 @@ npm run test:e2e            # browser tests against the production build and a r
 - Proposals replace the parent's SQL with the fork's version on accept. There is no automatic 3-way merge.
 - **Rate limits use fixed windows**, so a client can burst up to twice the limit across a window boundary. Counting a request costs one database write, including reads.
 - Fork lists are not shown (only a count), because a fork's slug is its read access.
-- **The database accepts connections from any IP** (`0.0.0.0/0`), because serverless functions have no fixed outbound IPs on the free hosting tier. Access depends on the database credentials, which belong to a least-privilege user (`readWrite` on one database only), and connections use TLS.
+- **GitHub sign-in does not work on Vercel preview deployments**, because preview URLs change per deploy and the OAuth callback URL is fixed to `APP_ORIGIN`.
+- **Sessions are fixed at 14 days**, not sliding.
+- **Signing out on one device does not end other sessions**; only deleting the account (`DELETE /api/me`) ends all sessions.
+- **An owner key shown once cannot be recovered**, only regenerated from Settings (which immediately invalidates the previous key).
 
 ## 12. Related work
 

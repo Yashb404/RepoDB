@@ -58,6 +58,16 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | D50 | The client runs the same scanner before upload and disables Save on a BLOCK finding; the server still enforces | Server-only | The user hears about a secret before it leaves the browser. The client check is a convenience, the server's 422 is the guarantee. |
 | D51 | E2E tests run against `vite preview` proxying `/api` to the real Express app on a real mongod (`server/test/e2e-server.ts`) | Mock the API in the browser | No mocks, and it exercises the production client build, the proxy and the real database in one go |
 | D52 | Production CSP in `client/csp.ts` (shared by `vite preview` and `vercel.json`) omits `'unsafe-eval'` and `worker-src blob:`, allows `font-src 'self' data:` for Vite-inlined font subsets, and keeps `style-src 'self' 'unsafe-inline'` | Add `'unsafe-eval'` for PGlite's build warning, or nonces for styles | Verified experimentally under `vite preview`: all 3 presets, Stop, save, open, and fork run with zero CSP violations without `'unsafe-eval'` or `blob:` workers. Static CDN HTML cannot carry per-request nonces, so CodeMirror's runtime `<style>` injection requires `'unsafe-inline'` on `style-src`. |
+| D53 | Optional GitHub accounts layered on top of capability tokens; when `GITHUB_CLIENT_ID`/`SECRET` are unset, sign-in is off and anonymous mode works identically | Require accounts for all saves | Reviewers can run the app with zero OAuth setup; anonymous saves keep working and can be claimed later via owner key. |
+| D54 | Authorization code flow with PKCE (`S256`) and `state` compared with `timingSafeEqual` | Plain OAuth without PKCE | Prevents authorization code interception and login CSRF. |
+| D55 | Discard the GitHub `access_token` immediately after fetching `/user`; never store it | Store token for future API calls | Eliminates token-at-rest blast radius; we only need identity at sign-in. |
+| D56 | Request zero OAuth scopes (public profile only) | Request `read:user` or `user:email` | Least privilege: only `id`, `login`, `name`, and `avatar_url` are needed. |
+| D57 | Session (`__Host-repodb_session` on HTTPS, `repodb_session` on HTTP) and OAuth cookies use `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` on HTTPS; `*.vercel.app` is on the Public Suffix List so sibling apps cannot set cookies for our host; `parseCookies` is a 15-line RFC-6265 parser | Add `cookie` npm package or store session in `localStorage` | `HttpOnly` blocks XSS from stealing sessions; `__Host-` prevents domain-wide cookie injection on HTTPS; inline `parseCookies` avoids an extra dependency without `.d.ts`. |
+| D58 | Two-layer CSRF protection: `SameSite=Lax` cookies + `middleware/sameOrigin.ts` requiring matching `Origin` (or `Sec-Fetch-Site: same-origin` when `Origin` is absent) on unsafe methods carrying the session cookie | Rely on `SameSite=Lax` alone or add CSRF tokens | `Origin`/`Sec-Fetch-Site` check blocks cross-site form/fetch mutations without extra client state; Bearer-only requests are unaffected. |
+| D59 | `returnTo` validated against strict allow-list `isSafeReturnPath` on both `start` and `callback` | Allow any relative path starting with `/` | Prevents open redirects (`//evil.com`, `/\evil.com`, encoded slashes) even if the cookie is tampered with. |
+| D60 | Fixed 14-day session TTL (`SESSION_TTL_MS`), not sliding | Sliding expiry on every request | Simpler, predictable bound on stolen cookies, and avoids a DB write on every read. |
+| D61 | GitHub URLs (`authorizeUrl`, `tokenUrl`, `apiUrl`) come only from `AppOptions.github` (never env); tests run a real local `node:http` `fakeGitHub.ts` at the network boundary | Read URLs from env or mock `fetch` | Production cannot be misconfigured to leak codes/tokens; `fakeGitHub.ts` tests real HTTP, redirects, form bodies, and timeouts without mocking any of our code. |
+| D62 | Product IA (`/`, `/new`, `/b/:slug` SQL/History/Settings tabs, `/me`, `/settings`), neutral `client/src/ui/` blocks, and `React.lazy` `WorkspaceShell` | Keep everything on `/` | `/` loads `258.71 kB` JS (`80.25 kB` gzip) with zero PGlite WASM/worker requests (down from `690.74 kB` / `223.24 kB` gzip). |
 
 ## Failure modes
 
@@ -116,3 +126,18 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | Owner controls shown to everyone | E2E `save shows the link and owner token once…` (stranger sees no Delete) | 2026-12-11 ✔ |
 | Fork drops unsaved edits | E2E `anyone can fork; edits … become revision 2` | 2026-12-11 ✔ |
 | Relax `connect-src` from `'self'` to `*` (removing `connect-src` alone falls back to `default-src 'self'`) | E2E `csp › blocks outbound fetch with connect-src` | 2026-12-11 ✔ |
+| Skip the OAuth `state` comparison in callback | `auth › handles failure cases cleanly` (state mismatch) | 2026-12-11 ✔ |
+| Drop `code_verifier` from GitHub token exchange | `github › exchanges code with verifier` + `auth › creates user...` | 2026-12-11 ✔ |
+| Store plaintext session token instead of `hashToken` | `auth › creates user, stores only hashed session token` | 2026-12-11 ✔ |
+| Remove `notExpired()` from `sessionMiddleware` | `auth › returns user: null for expired session` | 2026-12-11 ✔ |
+| Remove `sameOrigin` CSRF middleware | `auth › blocks cross-site session writes` | 2026-12-11 ✔ |
+| `isSafeReturnPath` always returns `true` | `github › rejects open redirects` + `auth › sanitizes unsafe returnTo to /` | 2026-12-11 ✔ |
+| Remove `ownerUserId: null` guard in `claimBlueprint` | `account-ownership › concurrent claims by two users` + `another user with the correct token -> 409` | 2026-12-11 ✔ |
+| Remove callback query redaction in `pinoHttp` | `auth › never logs session cookies, OAuth codes, states...` | 2026-12-11 ✔ |
+| Remove `httpOnly: true` from session cookie | `auth › redirects to GitHub with PKCE S256 and sets httpOnly oauth cookie` (cookie options) | 2026-12-11 ✔ |
+| Owner check in `loadOwnedBlueprint` accepts any session | `account-ownership › Bob's session -> 403` | 2026-12-11 ✔ |
+| Expose `ownerUserId` in `GET /api/blueprints/:slug` | `account-ownership › ownerUserId never appears in raw JSON` | 2026-12-11 ✔ |
+| Key regeneration keeps the old `ownerTokenHash` | `key-and-attribution › Old key fails, new key works` | 2026-12-11 ✔ |
+| Allow `90d` expiry anonymously | `key-and-attribution › rejects anonymous with 400` | 2026-12-11 ✔ |
+| Expose `author` when `showAuthor` is `false` | `key-and-attribution › Off by default` | 2026-12-11 ✔ |
+| Landing page imports `useEngine` statically | E2E `accounts › landing loads without PGlite wasm or worker requests` | 2026-12-11 ✔ |

@@ -12,6 +12,10 @@ export const MAX_CHARS = {
 
 export const MAX_REVISIONS = 200;
 
+export const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days, fixed (not sliding)
+export const OAUTH_COOKIE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+export const MAX_SIGNED_IN_EXPIRY_DAYS = 90;
+
 // Per-IP request budgets. Fixed windows: a client can burst up to 2x at a window boundary (documented limitation).
 export interface RateRule {
   limit: number;

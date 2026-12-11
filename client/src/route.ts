@@ -1,26 +1,53 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
-// The app has two pages, so a router library would be more code than it saves.
-// Navigation = history.pushState + a popstate event; useRoute re-renders on either.
+export type BlueprintTab = 'sql' | 'history' | 'settings';
 
 export type Route =
-  | { page: 'home' }
-  | { page: 'blueprint'; slug: string; rev: number | null }
+  | { page: 'landing' }
+  | { page: 'playground'; preset: string | null }
+  | { page: 'blueprint'; slug: string; tab: BlueprintTab; rev: number | null }
+  | { page: 'dashboard' }
+  | { page: 'account' }
   | { page: 'missing' };
 
-const BLUEPRINT_PATH = /^\/b\/([A-Za-z0-9_-]{21})\/?$/;
+type RouteMatcher = {
+  pattern: RegExp;
+  build: (match: RegExpExecArray, params: URLSearchParams) => Route;
+};
 
-export function parseRoute(pathname: string, search: string): Route {
-  if (pathname === '/') return { page: 'home' };
-  const match = BLUEPRINT_PATH.exec(pathname);
-  if (!match?.[1]) return { page: 'missing' };
-  const revText = new URLSearchParams(search).get('rev');
-  const rev = revText !== null && /^\d{1,3}$/.test(revText) && Number(revText) >= 1 ? Number(revText) : null;
-  return { page: 'blueprint', slug: match[1], rev };
+function parseRev(params: URLSearchParams): number | null {
+  const revText = params.get('rev');
+  return revText !== null && /^\d{1,3}$/.test(revText) && Number(revText) >= 1 ? Number(revText) : null;
 }
 
-export function blueprintPath(slug: string, rev?: number): string {
-  return rev ? `/b/${slug}?rev=${rev}` : `/b/${slug}`;
+const ROUTES: RouteMatcher[] = [
+  { pattern: /^\/$/, build: () => ({ page: 'landing' }) },
+  { pattern: /^\/new\/?$/, build: (_m, params) => ({ page: 'playground', preset: params.get('preset') }) },
+  { pattern: /^\/me\/?$/, build: () => ({ page: 'dashboard' }) },
+  { pattern: /^\/settings\/?$/, build: () => ({ page: 'account' }) },
+  {
+    pattern: /^\/b\/([A-Za-z0-9_-]{21})(?:\/(history|settings))?\/?$/,
+    build: (match, params) => ({
+      page: 'blueprint',
+      slug: match[1]!,
+      tab: (match[2] as BlueprintTab | undefined) ?? 'sql',
+      rev: parseRev(params),
+    }),
+  },
+];
+
+export function parseRoute(pathname: string, search: string): Route {
+  const params = new URLSearchParams(search);
+  for (const { pattern, build } of ROUTES) {
+    const match = pattern.exec(pathname);
+    if (match) return build(match, params);
+  }
+  return { page: 'missing' };
+}
+
+export function blueprintPath(slug: string, rev?: number, tab: BlueprintTab = 'sql'): string {
+  const suffix = tab === 'sql' ? '' : `/${tab}`;
+  return rev ? `/b/${slug}${suffix}?rev=${rev}` : `/b/${slug}${suffix}`;
 }
 
 export function navigate(path: string): void {

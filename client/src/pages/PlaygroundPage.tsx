@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { api, ApiError } from '../api';
+import { api, ApiError, type Expiry } from '../api';
 import { Notice } from '../components/Notice';
 import { PresetStrip } from '../components/PresetStrip';
 import { SaveDialog } from '../components/SaveDialog';
@@ -16,12 +16,18 @@ import { scanInput } from '../secrets';
 // What loading an example replaced, kept so the user can get it back.
 type Replaced = { input: RunInput; presetId: string | null; byTitle: string };
 
-type Props = { engine: EngineApi; flash: Flash | null; onFlash: (flash: Flash | null) => void };
+type Props = {
+  preset: string | null;
+  engine: EngineApi;
+  flash: Flash | null;
+  onFlash: (flash: Flash | null) => void;
+};
 
-// "/": a scratch workspace started from an example. Save turns it into a shareable blueprint.
-export function HomePage({ engine, flash, onFlash }: Props) {
-  const [input, setInput] = useState<RunInput>(() => pickInput(PRESETS[0] as Preset));
-  const [presetId, setPresetId] = useState<string | null>(PRESETS[0]?.id ?? null);
+// "/new": a scratch workspace started from an example. Save turns it into a shareable blueprint.
+export function PlaygroundPage({ preset: initialPresetId, engine, flash, onFlash }: Props) {
+  const initialPreset = PRESETS.find((p) => p.id === initialPresetId) ?? (PRESETS[0] as Preset);
+  const [input, setInput] = useState<RunInput>(() => pickInput(initialPreset));
+  const [presetId, setPresetId] = useState<string | null>(initialPreset.id);
   const [replaced, setReplaced] = useState<Replaced | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -34,7 +40,6 @@ export function HomePage({ engine, flash, onFlash }: Props) {
   const edit = (field: keyof RunInput, value: string) => setInput((prev) => ({ ...prev, [field]: value }));
 
   const pickPreset = (preset: Preset) => {
-    // Only offer undo when there is something to lose.
     setReplaced(edited ? { input, presetId, byTitle: preset.title } : null);
     setInput(pickInput(preset));
     setPresetId(preset.id);
@@ -46,7 +51,7 @@ export function HomePage({ engine, flash, onFlash }: Props) {
     setReplaced(null);
   };
 
-  const save = async (choice: { title: string; expiry: '1h' | '24h' | '7d' | '30d' }) => {
+  const save = async (choice: { title: string; expiry: Expiry }) => {
     setSaving(true);
     setSaveError(null);
     try {

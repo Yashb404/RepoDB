@@ -10,13 +10,13 @@ const TOKEN = 'A'.repeat(43);
 
 describe('parseRoute', () => {
   it.each([
-    ['/', '', { page: 'home' }],
-    [`/b/${SLUG}`, '', { page: 'blueprint', slug: SLUG, rev: null }],
-    [`/b/${SLUG}/`, '', { page: 'blueprint', slug: SLUG, rev: null }],
-    [`/b/${SLUG}`, '?rev=3', { page: 'blueprint', slug: SLUG, rev: 3 }],
-    [`/b/${SLUG}`, '?rev=0', { page: 'blueprint', slug: SLUG, rev: null }],
-    [`/b/${SLUG}`, '?rev=abc', { page: 'blueprint', slug: SLUG, rev: null }],
-    [`/b/${SLUG}`, '?rev=1e3', { page: 'blueprint', slug: SLUG, rev: null }],
+    ['/', '', { page: 'landing' }],
+    [`/b/${SLUG}`, '', { page: 'blueprint', slug: SLUG, tab: 'sql', rev: null }],
+    [`/b/${SLUG}/`, '', { page: 'blueprint', slug: SLUG, tab: 'sql', rev: null }],
+    [`/b/${SLUG}`, '?rev=3', { page: 'blueprint', slug: SLUG, tab: 'sql', rev: 3 }],
+    [`/b/${SLUG}`, '?rev=0', { page: 'blueprint', slug: SLUG, tab: 'sql', rev: null }],
+    [`/b/${SLUG}`, '?rev=abc', { page: 'blueprint', slug: SLUG, tab: 'sql', rev: null }],
+    [`/b/${SLUG}`, '?rev=1e3', { page: 'blueprint', slug: SLUG, tab: 'sql', rev: null }],
     ['/b/short', '', { page: 'missing' }],
     [`/b/${SLUG}x`, '', { page: 'missing' }],
     ['/admin', '', { page: 'missing' }],
@@ -25,9 +25,9 @@ describe('parseRoute', () => {
   });
 
   it('builds paths that parse back to the same route', () => {
-    expect(parseRoute(blueprintPath(SLUG), '')).toEqual({ page: 'blueprint', slug: SLUG, rev: null });
+    expect(parseRoute(blueprintPath(SLUG), '')).toEqual({ page: 'blueprint', slug: SLUG, tab: 'sql', rev: null });
     const withRev = new URL(blueprintPath(SLUG, 7), 'http://x');
-    expect(parseRoute(withRev.pathname, withRev.search)).toEqual({ page: 'blueprint', slug: SLUG, rev: 7 });
+    expect(parseRoute(withRev.pathname, withRev.search)).toEqual({ page: 'blueprint', slug: SLUG, tab: 'sql', rev: 7 });
   });
 });
 

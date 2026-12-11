@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { Blueprint } from '../api';
 import { blueprintPath } from '../route';
-import { timeUntil } from '../time';
 import { FindingList } from './Findings';
 import { Link } from './Link';
 
@@ -11,51 +10,17 @@ type Props = {
   dirty: boolean; // editors differ from the shown revision
   busy: null | 'revision' | 'fork' | 'delete';
   onSaveRevision: (message: string) => void;
-  onFork: () => void;
-  onDelete: () => void;
   onDiscard: () => void;
 };
 
-// Repo-style header for a saved blueprint: identity, revision navigation, and what you can do with it.
-export function BlueprintBar({ blueprint: bp, isOwner, dirty, busy, onSaveRevision, onFork, onDelete, onDiscard }: Props) {
+// Revision navigation and owner "Save revision" bar inside the SQL tab.
+export function BlueprintBar({ blueprint: bp, isOwner, dirty, busy, onSaveRevision, onDiscard }: Props) {
   const [message, setMessage] = useState('');
   const isLatest = bp.rev === bp.latestRev;
 
   return (
-    <section aria-label="Blueprint" className="sheet reveal space-y-3 px-4 py-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="truncate font-display text-3xl leading-tight italic">{bp.title}</h2>
-          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-chalk-dim">
-            <span className="font-code text-chalk-faint">{bp.slug}</span>
-            {bp.forkedFrom && (
-              <span>
-                forked from{' '}
-                <Link to={blueprintPath(bp.forkedFrom.slug, bp.forkedFrom.rev)} className="text-chalk underline decoration-dotted underline-offset-4">
-                  {bp.forkedFrom.slug.slice(0, 8)}… rev {bp.forkedFrom.rev}
-                </Link>
-              </span>
-            )}
-            <span>
-              {bp.forkCount} fork{bp.forkCount === 1 ? '' : 's'}
-            </span>
-            <span>expires {timeUntil(bp.expiresAt)}</span>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={onFork} disabled={busy !== null} className="label border border-rule px-3 py-2 hover:border-chalk-faint disabled:opacity-40">
-            {busy === 'fork' ? 'Forking…' : dirty ? 'Fork with my edits' : 'Fork'}
-          </button>
-          {isOwner && (
-            <button type="button" onClick={onDelete} disabled={busy !== null} className="label border border-fault/50 px-3 py-2 text-fault hover:bg-fault/10 disabled:opacity-40">
-              {busy === 'delete' ? 'Deleting…' : 'Delete'}
-            </button>
-          )}
-        </div>
-      </div>
-
-      <nav aria-label="Revisions" className="flex flex-wrap items-center gap-3 border-t border-dashed border-rule pt-3 text-[12px]">
+    <section aria-label="Revisions" className="sheet reveal space-y-3 px-4 py-3">
+      <nav aria-label="Revisions" className="flex flex-wrap items-center gap-3 text-[12px]">
         <RevLink slug={bp.slug} rev={bp.rev - 1} disabled={bp.rev <= 1} label="‹ older" />
         <span className="label text-chalk">
           Revision {bp.rev} of {bp.latestRev}
@@ -118,7 +83,7 @@ export function BlueprintBar({ blueprint: bp, isOwner, dirty, busy, onSaveRevisi
 function RevLink({ slug, rev, disabled, label }: { slug: string; rev: number; disabled: boolean; label: string }) {
   if (disabled) return <span className="label text-chalk-faint/60">{label}</span>;
   return (
-    <Link to={blueprintPath(slug, rev)} className="label text-chalk-dim hover:text-chalk">
+    <Link to={blueprintPath(slug, rev)} className="label text-chalk hover:text-signal-soft">
       {label}
     </Link>
   );

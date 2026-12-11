@@ -17,7 +17,7 @@ async function setQuery(page: Page, sql: string) {
 const runButton = (page: Page) => page.getByRole('button', { name: /^▶ Run/ });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await expect(page.getByText(/● Postgres \d+/)).toBeVisible(); // engine booted in its worker
 });
 

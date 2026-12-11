@@ -13,6 +13,8 @@ const blueprintSchema = new Schema(
   {
     slug: { type: String, required: true },
     ownerTokenHash: { type: String, required: true }, // sha256 hex of the owner token; plaintext is never stored
+    ownerUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    showAuthor: { type: Boolean, default: false },
     title: { type: String, required: true, maxlength: MAX_CHARS.title },
     latestRev: { type: Number, required: true, min: 1 },
     forkCount: { type: Number, required: true, default: 0, min: 0 },
@@ -24,6 +26,11 @@ const blueprintSchema = new Schema(
 
 // Serves: findOne({slug}) on every request. Unique so slug collisions fail loudly (E11000) and we retry.
 blueprintSchema.index({ slug: 1 }, { unique: true });
+// Serves: GET /api/me/blueprints (user's live blueprints, newest first).
+blueprintSchema.index(
+  { ownerUserId: 1, createdAt: -1 },
+  { partialFilterExpression: { ownerUserId: { $type: 'objectId' } } },
+);
 // TTL: MongoDB deletes the document once expiresAt passes (the monitor runs about every 60 s).
 blueprintSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 

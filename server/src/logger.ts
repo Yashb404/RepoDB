@@ -5,6 +5,8 @@ import { pino, type Logger } from 'pino';
 export const REDACT_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
+  'res.headers["set-cookie"]',
+  'res.headers.location',
   '*.ownerToken',
   '*.schemaSql',
   '*.seedSql',

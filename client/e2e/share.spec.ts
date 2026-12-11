@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 const runButton = (page: Page) => page.getByRole('button', { name: /^▶ Run/ });
 
 async function bootHome(page: Page) {
-  await page.goto('/');
+  await page.goto('/new');
   await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
 }
 
@@ -79,7 +79,7 @@ test('anyone can fork; edits made before forking become revision 2 of the fork',
   await expect(stranger.getByRole('region', { name: 'Share' })).toContainText('Forked');
   await expect(stranger.getByText('Revision 2 of 2')).toBeVisible();
   await expect(stranger.getByText(/forked from/)).toBeVisible();
-  await expect(stranger.getByRole('button', { name: 'Delete' })).toBeVisible(); // the forker owns the fork
+  await expect(stranger.getByRole('link', { name: 'Settings' })).toBeVisible(); // the forker owns the fork
   await expect(stranger.getByLabel('Query SQL')).toContainText('my_change');
 
   // The original is untouched and now counts one fork.
@@ -91,10 +91,14 @@ test('anyone can fork; edits made before forking become revision 2 of the fork',
 test('the owner deletes; the link then shows not found for everyone', async ({ page }) => {
   await bootHome(page);
   const url = await saveFromHome(page, 'Short-lived');
-  page.once('dialog', (dialog) => void dialog.accept());
-  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Delete blueprint' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('Short-lived');
+  await dialog.getByRole('button', { name: 'Delete blueprint' }).click();
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/new$/);
   await expect(page.getByRole('status')).toContainText('Deleted Short-lived');
   await page.goto(url);
   await expect(page.getByRole('heading', { name: 'Nothing on this sheet' })).toBeVisible();

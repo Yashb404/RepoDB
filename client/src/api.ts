@@ -2,9 +2,11 @@ import type { RunInput } from './runner/types';
 
 // Typed calls to the Express API. Same origin, so no CORS and no base URL.
 
-export type Expiry = '1h' | '24h' | '7d' | '30d';
+export type Expiry = '1h' | '24h' | '7d' | '30d' | '90d';
 export type SqlField = keyof RunInput;
 export type FieldWarning = { field: SqlField; rule: string; line: number };
+
+export type Author = { login: string; avatarUrl: string | null };
 
 export type Blueprint = RunInput & {
   slug: string;
@@ -13,10 +15,29 @@ export type Blueprint = RunInput & {
   latestRev: number;
   forkCount: number;
   forkedFrom: { slug: string; rev: number } | null;
+  ownedByYou: boolean;
+  author: Author | null;
   expiresAt: string;
   createdAt: string;
   message: string;
   warnings: FieldWarning[];
+};
+
+export type RevisionSummary = { rev: number; message: string; createdAt: string };
+export type RevisionList = { slug: string; latestRev: number; revisions: RevisionSummary[] };
+
+export type AuthUser = { login: string; name: string | null; avatarUrl: string | null };
+export type AuthMe = { enabled: boolean; user: AuthUser | null };
+
+export type MyBlueprint = {
+  slug: string;
+  title: string;
+  latestRev: number;
+  forkCount: number;
+  forkedFrom: { slug: string; rev: number } | null;
+  showAuthor: boolean;
+  expiresAt: string;
+  createdAt: string;
 };
 
 /** Returned once by create and fork: the only time the owner token leaves the server. */
@@ -45,7 +66,7 @@ export function toApiError(status: number, body: unknown): ApiError {
   return new ApiError('INTERNAL', status, `Unexpected response from the server (HTTP ${status}).`);
 }
 
-async function call<T>(method: string, path: string, options: { body?: unknown; token?: string } = {}): Promise<T> {
+async function call<T>(method: string, path: string, options: { body?: unknown; token?: string | null } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
@@ -71,8 +92,18 @@ export const api = {
     call<Created>('POST', '/blueprints', { body }),
   get: (slug: string, rev: number | null) =>
     call<Blueprint>('GET', `/blueprints/${slug}${rev ? `?rev=${rev}` : ''}`),
-  addRevision: (slug: string, token: string, body: RunInput & { message: string }) =>
+  listRevisions: (slug: string) => call<RevisionList>('GET', `/blueprints/${slug}/revisions`),
+  addRevision: (slug: string, token: string | null, body: RunInput & { message: string }) =>
     call<{ slug: string; rev: number; warnings: FieldWarning[] }>('POST', `/blueprints/${slug}/revisions`, { body, token }),
   fork: (slug: string, body: { rev: number; expiry: Expiry }) => call<Created>('POST', `/blueprints/${slug}/forks`, { body }),
-  remove: (slug: string, token: string) => call<void>('DELETE', `/blueprints/${slug}`, { token }),
+  remove: (slug: string, token: string | null) => call<void>('DELETE', `/blueprints/${slug}`, { token }),
+  claim: (slug: string, token: string) => call<{ slug: string }>('POST', `/blueprints/${slug}/claim`, { token }),
+  regenerateKey: (slug: string, token: string | null) =>
+    call<{ ownerToken: string }>('POST', `/blueprints/${slug}/key`, { token }),
+  setShowAuthor: (slug: string, showAuthor: boolean) =>
+    call<{ slug: string; showAuthor: boolean }>('PATCH', `/blueprints/${slug}`, { body: { showAuthor } }),
+  me: () => call<AuthMe>('GET', '/auth/me'),
+  logout: () => call<void>('POST', '/auth/logout'),
+  myBlueprints: () => call<MyBlueprint[]>('GET', '/me/blueprints'),
+  deleteAccount: () => call<void>('DELETE', '/me'),
 };
