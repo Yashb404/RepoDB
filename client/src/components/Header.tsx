@@ -1,14 +1,17 @@
 import type { ReactNode } from 'react';
 import type { EngineStatus } from '../runner/engine';
 import { stagger } from '../stagger';
+import { Link } from './Link';
 
 // Masthead plus an engineering-drawing title block that states the privacy model.
-export function Header({ status }: { status: EngineStatus }) {
+export function Header({ status, uploaded }: { status: EngineStatus; uploaded: string }) {
   return (
     <header className="reveal flex flex-wrap items-end justify-between gap-6" style={stagger(0)}>
       <div>
         <h1 className="font-display text-5xl leading-none tracking-tight text-chalk italic">
-          Repo<span className="text-signal not-italic">DB</span>
+          <Link to="/">
+            Repo<span className="text-signal not-italic">DB</span>
+          </Link>
         </h1>
         <p className="mt-2 max-w-md text-[12px] leading-relaxed text-chalk-dim">
           Real Postgres, drafted in your browser tab. Write a schema, seed it, query it.
@@ -21,7 +24,7 @@ export function Header({ status }: { status: EngineStatus }) {
         </TitleRow>
         <TitleRow term="Runs in">this tab, fresh each run</TitleRow>
         <TitleRow term="Uploaded" last>
-          nothing
+          {uploaded}
         </TitleRow>
       </dl>
     </header>

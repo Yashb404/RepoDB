@@ -8,6 +8,8 @@ export type RunState =
   | { state: 'finished'; result: RunResult; finishedAt: number };
 
 // React wrapper around Engine: boots Postgres on mount, exposes run/cancel and status.
+export type EngineApi = ReturnType<typeof useEngine>;
+
 export function useEngine() {
   const engine = useRef<Engine | null>(null);
   const [status, setStatus] = useState<EngineStatus>({ state: 'booting' });

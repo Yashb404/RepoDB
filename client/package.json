@@ -21,7 +21,8 @@
     "@lezer/highlight": "1.2.5",
     "codemirror": "6.0.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@repodb/scanner": "0.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",

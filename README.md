@@ -2,7 +2,7 @@
 
 **Postgres sandboxes that run in your browser tab, with links you can share, fork and version like a GitHub repo.**
 
-> Status: **M1 in progress.** M0 is deployed at https://repodb-tau.vercel.app; the blueprint API (create, open, revise, fork, delete) is live, and the in-tab runner with presets is built; saving and opening links from the UI is next. This README is the build plan; sections marked _coming_ get filled in as each milestone lands.
+> Status: **M1 in progress.** M0 is deployed at https://repodb-tau.vercel.app; the in-tab runner, presets, and saving, opening, revising, forking and deleting blueprints all work end to end in the UI. This README is the build plan; sections marked _coming_ get filled in as each milestone lands.
 
 ---
 
@@ -44,15 +44,15 @@ Each milestone ships on its own and is tested and deployed before the next one s
 ### M1: Core (the product works end to end)
 - [x] Run schema + seed + query in a fresh in-tab Postgres per run; see rows, timing or the exact Postgres error
 - [x] 3 preset examples: JSONB filtering, window-function ranking, index vs seq scan with `EXPLAIN ANALYZE`
-- [ ] Save → shareable link + owner token (shown once), with expiry choice
-- [ ] Open a link (latest or `?rev=N`), view, run
-- [ ] Owner saves new immutable revisions
-- [ ] Anyone forks a revision into a new blueprint (records where it came from; survives deletion of the parent)
-- [ ] Owner deletes (hard delete of the blueprint and all revisions)
-- [ ] Secret scanner: blocks obvious credentials (AWS keys, private keys, credentialed URIs) before upload and warns on token-like strings
+- [x] Save → shareable link + owner token (shown once), with expiry choice
+- [x] Open a link (latest or `?rev=N`), view, run
+- [x] Owner saves new immutable revisions
+- [x] Anyone forks a revision into a new blueprint (records where it came from; survives deletion of the parent)
+- [x] Owner deletes (hard delete of the blueprint and all revisions)
+- [x] Secret scanner: blocks obvious credentials (AWS keys, private keys, credentialed URIs) before upload and warns on token-like strings
 
 ### M2: GitHub-style UX
-- [ ] Repo-style header: title, slug, "forked from", fork count
+- [x] Repo-style header: title, slug, "forked from", fork count
 - [ ] Revision history as a commit list with messages
 - [ ] Side-by-side diff between any two revisions
 - [ ] "My blueprints" page, kept in your browser only (no accounts)
@@ -253,15 +253,23 @@ A story-to-test traceability matrix and measured numbers (PGlite cold start vs `
 | Vitest, Supertest, mongodb-memory-server, Playwright, fast-check | Unit, HTTP, real-DB integration, browser E2E, property-based tests |
 | Vercel + MongoDB Atlas | Hosting: static SPA + Express as a serverless function, same origin |
 
-## 10. Setup and run _coming_
+## 10. Setup and run
 
-Planned shape:
+Needs Node 22.12+ and Docker (for a local MongoDB). Any MongoDB works: set `MONGODB_URI` in `.env`.
+
 ```bash
-docker compose up -d        # local MongoDB
+docker compose up -d        # local MongoDB on 127.0.0.1:27017
 cp .env.example .env
 npm install
-npm run dev                 # client + API (Vite proxies /api)
-npm test
+npm run dev                 # web app on http://localhost:5173, API on :3000 (Vite proxies /api)
+```
+
+Tests:
+
+```bash
+npm test                    # unit, integration (real mongod via mongodb-memory-server), golden (real PGlite)
+npx playwright install chromium
+npm run test:e2e            # browser tests against the production build and a real API + mongod
 ```
 
 ## 11. Known limitations (initial)

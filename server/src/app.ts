@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import type { Config } from './config.js';
+import { connectDb } from './db.js';
 import { notFound } from './errors.js';
 import { BODY_LIMIT_BYTES, RATE_LIMITS, type RateRules } from './limits.js';
 import { createLogger, REDACT_PATHS } from './logger.js';
@@ -36,6 +37,12 @@ export function createApp(config: Pick<Config, 'MONGODB_URI'>, options: AppOptio
     }),
   );
   app.use(helmet()); // defaults include nosniff, Referrer-Policy: no-referrer, a restrictive CSP for API responses
+  // Every data route opens (or reuses) the cached connection first: on a cold serverless
+  // instance nothing else has connected yet. The rate limiter below needs it too.
+  app.use('/api/blueprints', async (_req, _res, next) => {
+    await connectDb(config.MONGODB_URI);
+    next();
+  });
   // Before body parsing: a flood is turned away without reading its bodies.
   app.use('/api/blueprints', rateLimit({ rules: options.rateLimits ?? RATE_LIMITS, ...(options.now && { now: options.now }) }));
   app.use(express.json({ limit: BODY_LIMIT_BYTES })); // strict by default: only objects/arrays
