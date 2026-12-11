@@ -141,3 +141,4 @@ A running record of decisions, trade-offs and failure modes. Newest entries go a
 | Allow `90d` expiry anonymously | `key-and-attribution › rejects anonymous with 400` | 2026-12-11 ✔ |
 | Expose `author` when `showAuthor` is `false` | `key-and-attribution › Off by default` | 2026-12-11 ✔ |
 | Landing page imports `useEngine` statically | E2E `accounts › landing loads without PGlite wasm or worker requests` | 2026-12-11 ✔ |
+| Link banner counts every local slug, not just unlinked ones | E2E `accounts › sign-in, claim anonymous blueprint…` (no banner after Link all) | 2026-12-11 ✔ |

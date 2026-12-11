@@ -82,6 +82,12 @@ export function dismissLinkBanner(slugs: string[]): void {
   }
 }
 
+/** Local slugs that the account does not own yet: the only ones worth nudging about. */
+export function unlinkedSlugs(localSlugs: string[], accountSlugs: string[]): string[] {
+  const linked = new Set(accountSlugs);
+  return localSlugs.filter((slug) => !linked.has(slug));
+}
+
 export function shouldShowLinkBanner(user: AuthUser | null, unlinkedSlugs: string[], dismissedKey: string | null): boolean {
   if (!user || unlinkedSlugs.length === 0) return false;
   return dismissedKey !== linkSetKey(unlinkedSlugs);

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { dismissLinkBanner, parseAuthError, readDismissedLinkSet, shouldShowLinkBanner, useAuth } from './auth';
+import { api } from './api';
+import { dismissLinkBanner, linkSetKey, parseAuthError, readDismissedLinkSet, shouldShowLinkBanner, unlinkedSlugs, useAuth } from './auth';
 import { Header } from './components/Header';
 import { Link } from './components/Link';
 import { Notice } from './components/Notice';
@@ -32,7 +33,23 @@ export function App() {
   }, [authError]);
 
   const localSlugs = listOwned().map((e) => e.slug);
-  const showLinkNotice = shouldShowLinkBanner(user, localSlugs, dismissedKey);
+  const localKey = localSlugs.join(',');
+  // Slugs the account already owns. null until loaded: no banner before we know. Refetched on page
+  // change so the banner clears after "Link all" on the dashboard.
+  const [accountSlugs, setAccountSlugs] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!user || localKey === '') return;
+    let live = true;
+    api.myBlueprints().then(
+      (list) => live && setAccountSlugs(list.map((b) => b.slug)),
+      () => live && setAccountSlugs(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [user, localKey, route.page]);
+  const pendingSlugs = accountSlugs ? unlinkedSlugs(localSlugs, accountSlugs) : [];
+  const showLinkNotice = shouldShowLinkBanner(user, pendingSlugs, dismissedKey);
   const showEngine = route.page === 'playground' || (route.page === 'blueprint' && route.tab === 'sql');
   const currentPath = window.location.pathname + window.location.search;
 
@@ -50,15 +67,15 @@ export function App() {
         <Notice
           actionLabel="Dismiss"
           onAction={() => {
-            dismissLinkBanner(localSlugs);
-            setDismissedKey([...localSlugs].sort().join(','));
+            dismissLinkBanner(pendingSlugs);
+            setDismissedKey(linkSetKey(pendingSlugs));
           }}
           onDismiss={() => {
-            dismissLinkBanner(localSlugs);
-            setDismissedKey([...localSlugs].sort().join(','));
+            dismissLinkBanner(pendingSlugs);
+            setDismissedKey(linkSetKey(pendingSlugs));
           }}
         >
-          {localSlugs.length} blueprint{localSlugs.length === 1 ? '' : 's'} in this browser aren&apos;t linked to your account.{' '}
+          {pendingSlugs.length} blueprint{pendingSlugs.length === 1 ? '' : 's'} in this browser {pendingSlugs.length === 1 ? "isn't" : "aren't"} linked to your account.{' '}
           <Link to="/me" className="text-signal-soft underline underline-offset-4">
             Review in Dashboard
           </Link>

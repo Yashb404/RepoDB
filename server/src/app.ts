@@ -18,6 +18,9 @@ import { blueprintsRouter } from './routes/blueprints.js';
 import { healthRouter } from './routes/health.js';
 import { meRouter } from './routes/me.js';
 
+// Routes that use the database: each opens the connection, then rate-limits, then reads the session.
+const DB_ROUTES = ['/api/blueprints', '/api/auth', '/api/me'];
+
 export interface AppOptions {
   logger?: Logger;
   rateLimits?: RateRules; // tests pass small budgets
@@ -57,13 +60,13 @@ export function createApp(config: Pick<Config, 'MONGODB_URI'> & { auth?: Config[
   app.use(helmet()); // defaults include nosniff, Referrer-Policy: no-referrer, a restrictive CSP for API responses
   // Every data route opens (or reuses) the cached connection first: on a cold serverless
   // instance nothing else has connected yet. The rate limiter below needs it too.
-  app.use(['/api/blueprints', '/api/auth', '/api/me'], async (_req, _res, next) => {
+  app.use(DB_ROUTES, async (_req, _res, next) => {
     await connectDb(config.MONGODB_URI);
     next();
   });
   // Before body parsing: a flood is turned away without reading its bodies.
   app.use(
-    ['/api/blueprints', '/api/auth', '/api/me'],
+    DB_ROUTES,
     rateLimit({ rules: options.rateLimits ?? RATE_LIMITS, ...(options.now && { now: options.now }) }),
   );
   app.use(express.json({ limit: BODY_LIMIT_BYTES })); // strict by default: only objects/arrays
@@ -74,7 +77,9 @@ export function createApp(config: Pick<Config, 'MONGODB_URI'> & { auth?: Config[
     next();
   });
   app.use('/api', sameOrigin(auth));
-  app.use('/api', sessionMiddleware(auth, options.now));
+  // Only on routes whose connect middleware (above) has already run: elsewhere (e.g. /api/health
+  // on a cold instance) a session lookup would sit in Mongoose's buffer until it timed out.
+  app.use(DB_ROUTES, sessionMiddleware(auth, options.now));
 
   app.use('/api/health', healthRouter(config.MONGODB_URI));
   app.use('/api/auth', authRouter(auth, options.github, options.now));

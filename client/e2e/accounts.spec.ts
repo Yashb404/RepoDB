@@ -42,12 +42,18 @@ test('sign-in, claim anonymous blueprint, session-only ownership, attribution, k
   await expect(page.getByRole('button', { name: /@alice/ })).toBeVisible();
 
   // Link notice appears -> go to /me -> Link all
-  await expect(page.getByRole('status')).toContainText("aren't linked to your account");
+  await expect(page.getByRole('status')).toContainText("1 blueprint in this browser isn't linked to your account");
   await page.getByRole('link', { name: 'Review in Dashboard' }).click();
   await expect(page).toHaveURL(/\/me$/);
   await page.getByRole('button', { name: 'Link all to my account' }).click();
   await expect(page.getByText('Linked 1, skipped 0')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Alice DB' })).toBeVisible();
+
+  // Its key is still in localStorage, but the account owns it now: no banner once the account list has loaded.
+  const accountList = page.waitForResponse('**/api/me/blueprints');
+  await page.goto(url);
+  await accountList;
+  await expect(page.getByText('linked to your account')).toHaveCount(0);
 
   // 3. Clear localStorage -> session-only ownership
   await page.evaluate(() => window.localStorage.clear());

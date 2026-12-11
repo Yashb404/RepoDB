@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBlueprintOwner, parseAuthError, shouldShowLinkBanner, signInHref } from '../src/auth';
+import { isBlueprintOwner, parseAuthError, shouldShowLinkBanner, signInHref, unlinkedSlugs } from '../src/auth';
 
 describe('auth helpers', () => {
   it('signInHref encodes returnTo', () => {
@@ -22,6 +22,12 @@ describe('auth helpers', () => {
     expect(shouldShowLinkBanner(user, ['slug1', 'slug2'], null)).toBe(true);
     expect(shouldShowLinkBanner(user, ['slug1', 'slug2'], 'slug1,slug2')).toBe(false);
     expect(shouldShowLinkBanner(user, ['slug1', 'slug2', 'slug3'], 'slug1,slug2')).toBe(true);
+  });
+
+  it('unlinkedSlugs drops local slugs the account already owns', () => {
+    expect(unlinkedSlugs(['a', 'b', 'c'], ['b'])).toEqual(['a', 'c']);
+    expect(unlinkedSlugs(['a', 'b'], ['a', 'b', 'z'])).toEqual([]);
+    expect(unlinkedSlugs([], ['a'])).toEqual([]);
   });
 
   it('isBlueprintOwner returns true when local token OR ownedByYou is present', () => {
