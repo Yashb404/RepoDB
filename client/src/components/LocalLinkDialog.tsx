@@ -48,8 +48,8 @@ export function LocalLinkDialog({ open, onClose, input, title }: Props) {
   return (
     <Dialog open={open} onClose={onClose} title="Local-only link">
       <div className="space-y-4">
-        <p className="text-xs text-chalk-dim">
-          The SQL is compressed into the <code className="font-code text-chalk">#fragment</code> of this URL. Browsers never send the
+        <p className="text-xs text-fg-muted">
+          The SQL is compressed into the <code className="font-code text-fg">#fragment</code> of this URL. Browsers never send the
           fragment to any server.
         </p>
 

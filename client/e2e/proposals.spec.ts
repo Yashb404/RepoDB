@@ -34,7 +34,7 @@ test('propose, review diff, accept, moved-on warning + decline, and stranger iso
 
   // 3. User A opens Proposals (open count 1), reviews diff, accepts
   await page.reload();
-  await page.getByRole('link', { name: 'Proposals (1)' }).click();
+  await page.getByRole('link', { name: /^Proposals\s*1$/ }).click();
   await page.getByRole('link', { name: 'Return 123' }).click();
   await expect(page.getByText('SELECT 123 AS proposed_value;')).toBeVisible();
   await page.getByRole('button', { name: 'Accept' }).click();
@@ -58,7 +58,7 @@ test('propose, review diff, accept, moved-on warning + decline, and stranger iso
   await page.getByRole('button', { name: 'Save revision' }).click();
   await expect(page).toHaveURL(/\?rev=3$/);
 
-  await page.getByRole('link', { name: 'Proposals (1)' }).click();
+  await page.getByRole('link', { name: /^Proposals\s*1$/ }).click();
   await page.getByRole('link', { name: 'Second proposal' }).click();
   await expect(page.getByRole('alert')).toContainText('new revision');
   await page.getByRole('button', { name: 'Decline' }).click();

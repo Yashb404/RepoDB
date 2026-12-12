@@ -14,6 +14,8 @@ export const landingPath = '/';
 export const dashboardPath = '/me';
 export const accountPath = '/settings';
 export const localPath = '/local';
+export const howItWorksPath = '/how-it-works';
+export const securityPath = '/security';
 
 export function playgroundPath(preset?: string | null): string {
   return preset ? `/new?preset=${encodeURIComponent(preset)}` : '/new';

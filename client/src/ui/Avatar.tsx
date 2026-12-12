@@ -6,7 +6,7 @@ export function Avatar({ login, avatarUrl, size = 20 }: { login: string; avatarU
         alt={`@${login}`}
         width={size}
         height={size}
-        className="rounded-full border border-rule object-cover"
+        className="shrink-0 rounded-full border border-border object-cover"
         style={{ width: size, height: size }}
       />
     );
@@ -14,7 +14,7 @@ export function Avatar({ login, avatarUrl, size = 20 }: { login: string; avatarU
   return (
     <span
       aria-hidden="true"
-      className="inline-flex items-center justify-center rounded-full border border-rule bg-ink-850 text-[10px] font-semibold text-chalk-dim uppercase"
+      className="inline-flex shrink-0 items-center justify-center rounded-full border border-border bg-surface-3 text-[10px] font-semibold text-fg-muted uppercase"
       style={{ width: size, height: size }}
     >
       {login.slice(0, 1)}

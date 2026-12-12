@@ -7,8 +7,8 @@ export function ErrorBanner({ error }: { error: ApiError }) {
   const findings = error.code === 'SECRET_DETECTED' && Array.isArray(error.details) ? (error.details as FieldWarning[]) : [];
   const retry = error.code === 'RATE_LIMITED' ? (error.details as { retryAfterSeconds?: number } | undefined)?.retryAfterSeconds : undefined;
   return (
-    <div role="alert" className="border-l-2 border-fault bg-fault/8 px-4 py-2.5 text-[12px]">
-      <p className="text-chalk">
+    <div role="alert" className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-2.5 text-[13px]">
+      <p className="text-fg">
         {error.message}
         {retry ? ` Try again in ${retry} s.` : ''}
       </p>

@@ -11,8 +11,11 @@ test('encodes SQL into #fragment, decodes in a fresh context without auto-runnin
   const seedSql = "INSERT INTO secret_local_marker VALUES ('local-only-proof-xyz');";
   const querySql = 'SELECT v FROM secret_local_marker;';
 
+  await page.getByRole('tab', { name: 'schema.sql' }).click();
   await page.getByLabel('Schema SQL').fill(schemaSql);
+  await page.getByRole('tab', { name: 'seed.sql' }).click();
   await page.getByLabel('Seed SQL').fill(seedSql);
+  await page.getByRole('tab', { name: 'query.sql' }).click();
   await page.getByLabel('Query SQL').fill(querySql);
 
   await page.getByRole('button', { name: 'Copy local-only link' }).click();
@@ -40,8 +43,11 @@ test('encodes SQL into #fragment, decodes in a fresh context without auto-runnin
     ).toBeVisible();
     await expect(freshPage.getByText(/● Postgres \d+/)).toBeVisible();
 
+    await freshPage.getByRole('tab', { name: 'schema.sql' }).click();
     await expect(freshPage.getByLabel('Schema SQL')).toContainText(schemaSql);
+    await freshPage.getByRole('tab', { name: 'seed.sql' }).click();
     await expect(freshPage.getByLabel('Seed SQL')).toContainText(seedSql);
+    await freshPage.getByRole('tab', { name: 'query.sql' }).click();
     await expect(freshPage.getByLabel('Query SQL')).toContainText(querySql);
 
     // Must not auto-run SQL on load.

@@ -6,3 +6,6 @@ export * from './useMyBlueprints';
 export * from './usePlaygroundSave';
 export * from './useProposals';
 export * from './useRevisions';
+export * from './usePersistentFlag';
+export * from './useTheme';
+export * from './usePersistentNumber';

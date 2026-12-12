@@ -1,10 +1,11 @@
 import type { Expiry } from '@repodb/contract';
+import { Link2, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { LocalLinkDialog } from '../components/LocalLinkDialog';
 import { Notice } from '../components/Notice';
-import { PresetStrip } from '../components/PresetStrip';
 import { SaveDialog } from '../components/SaveDialog';
-import { Workspace } from '../components/Workspace';
+import { ExampleChips, ExampleList } from '../components/workbench/ExampleList';
+import { Workbench } from '../components/workbench/Workbench';
 import type { Flash } from '../core/flash';
 import { usePlaygroundSave } from '../core/hooks';
 import { pickInput, sameInput } from '../core/input';
@@ -13,6 +14,7 @@ import { blueprintPath, navigate } from '../core/route';
 import type { RunInput } from '../core/runner/types';
 import type { EngineApi } from '../core/runner/useEngine';
 import { scanInput } from '../core/secrets';
+import { Button } from '../ui';
 
 type Replaced = { input: RunInput; presetId: string | null; byTitle: string };
 
@@ -33,8 +35,10 @@ export function PlaygroundPage({ preset: initialPresetId, engine, flash, onFlash
   const { saving, error: saveError, clearError, save } = usePlaygroundSave();
 
   const loaded = PRESETS.find((p) => p.id === presetId);
-  const edited = !loaded || !sameInput(input, pickInput(loaded));
+  const baseline = useMemo(() => (loaded ? pickInput(loaded) : null), [loaded]);
+  const edited = !baseline || !sameInput(input, baseline);
   const findings = useMemo(() => (saveOpen ? scanInput(input) : []), [saveOpen, input]);
+  const title = !edited && loaded ? loaded.title : 'Untitled';
 
   const edit = (field: keyof RunInput, value: string) => setInput((prev) => ({ ...prev, [field]: value }));
 
@@ -58,55 +62,57 @@ export function PlaygroundPage({ preset: initialPresetId, engine, flash, onFlash
   };
 
   return (
-    <>
+    <div className="flex flex-1 flex-col gap-3">
       {flash?.kind === 'deleted' && (
         <Notice actionLabel="OK" onAction={() => onFlash(null)} onDismiss={() => onFlash(null)}>
           Deleted <em>{flash.title}</em> and all its revisions. Its link now shows “not found”.
         </Notice>
       )}
-      <PresetStrip presets={PRESETS} activeId={presetId} onPick={pickPreset} />
       {replaced && (
         <Notice actionLabel="Undo" onAction={undoReplace} onDismiss={() => setReplaced(null)}>
           Loaded <em>{replaced.byTitle}</em> in place of your edited SQL.
         </Notice>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[12px] text-chalk-dim">Scratch workspace. Nothing is uploaded until you save.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-fg">{title}</h1>
+          <p className="mt-0.5 text-[13px] text-fg-muted">Scratch workspace. Runs in this tab; nothing is uploaded until you save.</p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setLocalLinkOpen(true)}
-            className="label border border-rule px-4 py-2 text-chalk-dim transition-colors hover:border-chalk-faint hover:text-chalk"
-          >
+          <Button variant="secondary" onClick={() => setLocalLinkOpen(true)}>
+            <Link2 size={14} aria-hidden="true" />
             Copy local-only link
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="primary"
             onClick={() => {
               clearError();
               setSaveOpen(true);
             }}
-            className="label border border-signal px-4 py-2 text-signal-soft transition-colors hover:bg-signal/15"
           >
+            <Share2 size={14} aria-hidden="true" />
             Save &amp; share
-          </button>
+          </Button>
         </div>
       </div>
 
-      <Workspace input={input} onEdit={edit} engine={engine} />
+      <ExampleChips presets={PRESETS} activeId={presetId} onPick={pickPreset} />
 
-      <LocalLinkDialog
-        open={localLinkOpen}
-        onClose={() => setLocalLinkOpen(false)}
+      <Workbench
         input={input}
-        title={!edited && loaded ? loaded.title : 'Untitled'}
+        onEdit={edit}
+        engine={engine}
+        baseline={baseline}
+        paneExtra={<ExampleList presets={PRESETS} activeId={presetId} onPick={pickPreset} />}
       />
+
+      <LocalLinkDialog open={localLinkOpen} onClose={() => setLocalLinkOpen(false)} input={input} title={title} />
 
       {saveOpen && (
         <SaveDialog
           open
-          defaultTitle={!edited && loaded ? loaded.title : 'Untitled'}
+          defaultTitle={title}
           findings={findings}
           busy={saving}
           error={saveError}
@@ -114,6 +120,6 @@ export function PlaygroundPage({ preset: initialPresetId, engine, flash, onFlash
           onSave={(choice) => void handleSave(choice)}
         />
       )}
-    </>
+    </div>
   );
 }

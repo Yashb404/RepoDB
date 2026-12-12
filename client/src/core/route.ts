@@ -2,17 +2,21 @@ import {
   accountPath,
   blueprintPath as contractBlueprintPath,
   dashboardPath,
+  howItWorksPath,
   landingPath,
   localPath,
   playgroundPath,
+  securityPath,
   type BlueprintTab,
 } from '@repodb/contract';
 import { useMemo, useSyncExternalStore } from 'react';
 
-export { accountPath, dashboardPath, landingPath, localPath, playgroundPath, type BlueprintTab };
+export { accountPath, dashboardPath, howItWorksPath, landingPath, localPath, playgroundPath, securityPath, type BlueprintTab };
 
 export type Route =
   | { page: 'landing' }
+  | { page: 'how' }
+  | { page: 'security' }
   | { page: 'playground'; preset: string | null }
   | {
       page: 'blueprint';
@@ -40,6 +44,8 @@ function parsePosInt(params: URLSearchParams, name: string): number | null {
 
 const ROUTES: RouteMatcher[] = [
   { pattern: /^\/$/, build: () => ({ page: 'landing' }) },
+  { pattern: /^\/how-it-works\/?$/, build: () => ({ page: 'how' }) },
+  { pattern: /^\/security\/?$/, build: () => ({ page: 'security' }) },
   { pattern: /^\/new\/?$/, build: (_m, params) => ({ page: 'playground', preset: params.get('preset') }) },
   { pattern: /^\/local\/?$/, build: () => ({ page: 'local' }) },
   { pattern: /^\/me\/?$/, build: () => ({ page: 'dashboard' }) },

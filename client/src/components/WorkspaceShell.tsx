@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { Flash } from '../core/flash';
-import { BlueprintPage } from '../pages/BlueprintPage';
+import { BlueprintPage } from '../pages/blueprint/BlueprintPage';
 import { LocalPage } from '../pages/LocalPage';
 import { PlaygroundPage } from '../pages/PlaygroundPage';
 import type { BlueprintTab } from '../core/route';

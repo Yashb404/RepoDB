@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from '../components/Link';
 import { LocalLinkDialog } from '../components/LocalLinkDialog';
 import { SaveDialog } from '../components/SaveDialog';
-import { Workspace } from '../components/Workspace';
+import { Workbench } from '../components/workbench/Workbench';
 import type { Flash } from '../core/flash';
 import { usePlaygroundSave } from '../core/hooks';
 import { decodeLocalLink } from '../core/localLink';
@@ -11,7 +11,7 @@ import { blueprintPath, navigate, playgroundPath } from '../core/route';
 import type { RunInput } from '../core/runner/types';
 import type { EngineApi } from '../core/runner/useEngine';
 import { scanInput, type FieldFinding } from '../core/secrets';
-import { Button, Card, EmptyState } from '../ui';
+import { Button, buttonClasses, EmptyState } from '../ui';
 
 type DecodeState =
   | { hash: string; status: 'error'; reason: 'invalid' | 'too-large' | 'unsupported-version' }
@@ -80,8 +80,8 @@ export function LocalPage({ engine, onFlash }: Props) {
         title={copy.title}
         description={copy.description}
         action={
-          <Link to={playgroundPath()}>
-            <Button variant="primary">Open playground</Button>
+          <Link to={playgroundPath()} className={buttonClasses('primary')}>
+            Open playground
           </Link>
         }
       />
@@ -98,13 +98,13 @@ export function LocalPage({ engine, onFlash }: Props) {
   };
 
   return (
-    <>
-      <Card role="status" className="border-signal/40 bg-signal/10 py-3 text-xs text-chalk">
+    <div className="flex flex-1 flex-col gap-3">
+      <div role="status" className="rounded-lg border border-brand/40 bg-brand/10 px-3.5 py-2.5 text-[13px] text-fg">
         Opened from a local-only link. Nothing about it is stored on a server. Review the SQL before running it.
-      </Card>
+      </div>
 
       {decodeState.warnings.length > 0 && (
-        <Card className="space-y-1 border-warn/40 bg-warn/10 py-3 text-xs text-warn">
+        <div className="space-y-1 rounded-lg border border-warn/40 bg-warn/10 px-3.5 py-2.5 text-[13px] text-warn">
           <p className="font-semibold">Potential secrets detected in this SQL:</p>
           <ul className="list-disc pl-5">
             {decodeState.warnings.map((w, i) => (
@@ -113,18 +113,20 @@ export function LocalPage({ engine, onFlash }: Props) {
               </li>
             ))}
           </ul>
-        </Card>
+        </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-base font-semibold text-chalk">{decodeState.title || 'Untitled'}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-fg">{decodeState.title || 'Untitled'}</h1>
+          <p className="mt-0.5 text-[13px] text-fg-muted">Local-only link: the SQL lives in the link itself.</p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setLocalLinkOpen(true)}>
+          <Button variant="secondary" onClick={() => setLocalLinkOpen(true)}>
             Copy local-only link
           </Button>
           <Button
             variant="primary"
-            size="sm"
             onClick={() => {
               clearError();
               setSaveOpen(true);
@@ -135,7 +137,7 @@ export function LocalPage({ engine, onFlash }: Props) {
         </div>
       </div>
 
-      <Workspace input={input} onEdit={edit} engine={engine} />
+      <Workbench input={input} onEdit={edit} engine={engine} />
 
       <LocalLinkDialog
         open={localLinkOpen}
@@ -155,6 +157,6 @@ export function LocalPage({ engine, onFlash }: Props) {
           onSave={(choice) => void handleSave(choice)}
         />
       )}
-    </>
+    </div>
   );
 }

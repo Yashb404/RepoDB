@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../core/auth';
 import type { ApiError } from '../core/errors';
 import type { FieldFinding } from '../core/secrets';
+import { Button, inputClasses } from '../ui';
 import { ErrorBanner } from './ErrorBanner';
 import { FindingList } from './Findings';
 
@@ -47,7 +48,7 @@ export function SaveDialog({ open, defaultTitle, findings, busy, error, onCancel
       ref={dialog}
       onClose={onCancel}
       aria-labelledby="save-title"
-      className="sheet m-auto w-[min(34rem,92vw)] p-0 text-chalk backdrop:bg-ink-950/75 backdrop:backdrop-blur-sm"
+      className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-xl border border-border bg-surface p-0 text-fg shadow-card backdrop:bg-black/60 backdrop:backdrop-blur-[2px]"
     >
       <form
         className="space-y-4 p-5"
@@ -56,28 +57,31 @@ export function SaveDialog({ open, defaultTitle, findings, busy, error, onCancel
           onSave({ title: title.trim() || 'Untitled', expiry });
         }}
       >
-        <h2 id="save-title" className="font-display text-3xl italic">
-          Save &amp; share
-        </h2>
+        <div>
+          <h2 id="save-title" className="text-[15px] font-semibold">
+            Save &amp; share
+          </h2>
+          <p className="mt-0.5 text-[13px] text-fg-muted">Get a link anyone can open, run and fork.</p>
+        </div>
 
         <label className="block">
-          <span className="label">Title</span>
+          <span className="text-[13px] font-medium">Title</span>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={100}
-            className="mt-1 w-full border border-rule bg-ink-950 px-3 py-2 font-code text-[13px] outline-none focus:border-signal-soft"
+            className={`${inputClasses} mt-1.5 h-9`}
           />
         </label>
 
         <fieldset>
-          <legend className="label">Link expires after</legend>
+          <legend className="text-[13px] font-medium">Link expires after</legend>
           <div className={`mt-1.5 grid gap-2 ${user ? 'grid-cols-5' : 'grid-cols-4'}`}>
             {expiries.map((option) => (
               <label
                 key={option.value}
-                className={`cursor-pointer border px-2 py-1.5 text-center text-[12px] ${
-                  expiry === option.value ? 'border-signal bg-signal/15 text-chalk' : 'border-rule text-chalk-dim hover:border-chalk-faint'
+                className={`cursor-pointer rounded-md border px-2 py-1.5 text-center text-[12.5px] transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${
+                  expiry === option.value ? 'border-brand/60 bg-brand/10 font-medium text-brand-fg' : 'border-border text-fg-muted hover:bg-surface-2 hover:text-fg'
                 }`}
               >
                 <input
@@ -95,40 +99,36 @@ export function SaveDialog({ open, defaultTitle, findings, busy, error, onCancel
         </fieldset>
 
         {enabled && !user && (
-          <p className="text-[11px] text-chalk-faint">Signed-in saves stay editable from any device and can last 90 days.</p>
+          <p className="text-xs text-fg-subtle">Signed-in saves stay editable from any device and can last 90 days.</p>
         )}
 
         {blocking.length > 0 && (
-          <div role="alert" className="border-l-2 border-fault bg-fault/8 px-3 py-2 text-[12px]">
+          <div role="alert" className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-[13px] text-fg">
             <p>This looks like a real secret. Remove it to save:</p>
             <FindingList findings={blocking} tone="fault" />
           </div>
         )}
         {warnings.length > 0 && (
-          <div className="border-l-2 border-signal-soft bg-signal/8 px-3 py-2 text-[12px]">
+          <div className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-[13px] text-fg">
             <p>These look like tokens. They will be saved; remove them if they are real:</p>
             <FindingList findings={warnings} tone="warn" />
           </div>
         )}
 
-        <p className="text-[11.5px] leading-relaxed text-chalk-dim">
+        <p className="rounded-md bg-surface-2 px-3 py-2 text-xs leading-relaxed text-fg-muted">
           Saving uploads the SQL text of all three panes. Anyone with the link can read it until it expires or you delete it.
           Your SQL still only ever runs in a browser, never on the server.
         </p>
 
         {error && <ErrorBanner error={error} />}
 
-        <div className="flex justify-end gap-3">
-          <button type="button" onClick={onCancel} className="label px-3 py-2 text-chalk-dim hover:text-chalk">
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onCancel}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={busy || blocking.length > 0}
-            className="label bg-signal px-4 py-2 font-semibold text-ink-950 hover:bg-signal-soft disabled:cursor-not-allowed disabled:opacity-40"
-          >
+          </Button>
+          <Button type="submit" variant="primary" disabled={busy || blocking.length > 0}>
             {busy ? 'Saving…' : 'Save & get link'}
-          </button>
+          </Button>
         </div>
       </form>
     </dialog>

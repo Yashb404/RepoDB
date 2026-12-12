@@ -106,6 +106,7 @@ test('the owner deletes; the link then shows not found for everyone', async ({ p
 
 test('the scanner blocks a secret before it is uploaded', async ({ page }) => {
   await bootHome(page);
+  await page.getByRole('tab', { name: 'seed.sql' }).click();
   await page.getByLabel('Seed SQL').fill("insert into keys values ('AKIAABCDEFGHIJKLMNOP');");
   let posted = false;
   page.on('request', (req) => {

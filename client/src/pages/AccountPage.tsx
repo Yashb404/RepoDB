@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { LogOut } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { Link } from '../components/Link';
 import { signInHref } from '../core/auth';
 import { useAccount } from '../core/hooks';
-import { accountPath, landingPath, navigate } from '../core/route';
-import { Avatar, Button, Card, ConfirmDangerDialog, PageHeader } from '../ui';
+import { accountPath, dashboardPath, landingPath, navigate } from '../core/route';
+import { Avatar, Button, ConfirmDangerDialog, GitHubMark } from '../ui';
 import { NotFound } from './NotFound';
 
 export function AccountPage() {
@@ -11,54 +13,70 @@ export function AccountPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user && enabled) {
-      window.location.href = signInHref(accountPath);
-    }
+    if (!loading && !user && enabled) window.location.href = signInHref(accountPath);
   }, [loading, user, enabled]);
 
-  if (loading) return <p className="label px-1 py-6">Loading account…</p>;
+  if (loading) return <p className="py-6 text-[13px] text-fg-muted">Loading account…</p>;
   if (!enabled) return <NotFound />;
-  if (!user) return <p className="label px-1 py-6">Redirecting to sign-in…</p>;
+  if (!user) return <p className="py-6 text-[13px] text-fg-muted">Redirecting to sign-in…</p>;
 
   async function handleDelete() {
-    const ok = await deleteAccount();
-    if (!ok) return;
+    if (!(await deleteAccount())) return;
     setConfirmOpen(false);
     navigate(landingPath);
     await refreshAuth();
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Account settings" subtitle="Manage your GitHub-linked RepoDB account." />
+    <div className="max-w-3xl space-y-6">
+      <h1 className="text-2xl font-semibold tracking-tight text-fg">Account</h1>
       {error && <ErrorBanner error={error} />}
 
-      <Card className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Avatar login={user.login} avatarUrl={user.avatarUrl} size={44} />
-          <div className="space-y-0.5">
-            <p className="text-sm font-medium text-chalk">
-              @{user.login} {user.name ? <span className="text-chalk-dim">({user.name})</span> : null}
-            </p>
-            <p className="text-xs text-chalk-dim">
-              Signed in with GitHub · {count === null ? '…' : `${count} blueprint${count === 1 ? '' : 's'} owned`}
-            </p>
-          </div>
+      <section aria-label="Profile" className="flex flex-wrap items-center gap-5 rounded-xl border border-border bg-surface p-5">
+        <Avatar login={user.login} avatarUrl={user.avatarUrl} size={64} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-lg font-semibold text-fg">{user.name ?? `@${user.login}`}</p>
+          <p className="flex items-center gap-1.5 text-[13px] text-fg-muted">
+            <GitHubMark size={14} />@{user.login}
+          </p>
         </div>
         <Button variant="secondary" onClick={() => void signOut().then(() => navigate(landingPath))}>
+          <LogOut size={14} aria-hidden="true" />
           Sign out
         </Button>
-      </Card>
+      </section>
 
-      <Card className="space-y-3 border-fault/40">
-        <h2 className="text-sm font-semibold text-fault">Danger zone</h2>
-        <p className="text-xs leading-relaxed text-chalk-dim">
-          Deleting your account removes your profile and signs you out everywhere. Your blueprints remain live until they expire, and their owner keys keep working.
-        </p>
-        <Button variant="danger" onClick={() => setConfirmOpen(true)}>
-          Delete account
-        </Button>
-      </Card>
+      <Section title="Blueprints" description="Blueprints linked to this account. You can edit them from any device you sign in on.">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-3xl font-semibold tracking-tight text-fg tabular-nums">{count === null ? '…' : count}</p>
+          <Link to={dashboardPath} className="text-[13px] font-medium text-brand-fg underline underline-offset-4">
+            Open dashboard
+          </Link>
+        </div>
+      </Section>
+
+      <Section title="Privacy" description="What RepoDB keeps about you.">
+        <ul className="space-y-1.5 text-[13px] text-fg-muted">
+          <li>Your GitHub id, login, display name, avatar link and last sign-in time.</li>
+          <li>Your name is shown on a blueprint only when you turn it on in that blueprint’s settings.</li>
+          <li>SQL runs in your browser. The server stores only the SQL text you save.</li>
+        </ul>
+      </Section>
+
+      <div className="overflow-hidden rounded-xl border border-danger/40">
+        <h2 className="border-b border-danger/30 bg-danger/5 px-5 py-3 text-sm font-semibold text-danger">Danger zone</h2>
+        <div className="flex flex-wrap items-center justify-between gap-4 bg-surface px-5 py-4">
+          <div className="max-w-lg">
+            <p className="text-[13px] font-medium text-fg">Delete your account</p>
+            <p className="text-xs text-fg-muted">
+              Removes your profile and signs you out everywhere. Your blueprints stay live until they expire, and their owner keys keep working.
+            </p>
+          </div>
+          <Button variant="danger" onClick={() => setConfirmOpen(true)}>
+            Delete account
+          </Button>
+        </div>
+      </div>
 
       <ConfirmDangerDialog
         open={confirmOpen}
@@ -71,5 +89,17 @@ export function AccountPage() {
         onConfirm={handleDelete}
       />
     </div>
+  );
+}
+
+function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  return (
+    <section className="rounded-xl border border-border bg-surface">
+      <div className="border-b border-border px-5 py-3">
+        <h2 className="text-sm font-semibold text-fg">{title}</h2>
+        <p className="mt-0.5 text-xs text-fg-muted">{description}</p>
+      </div>
+      <div className="px-5 py-4">{children}</div>
+    </section>
   );
 }

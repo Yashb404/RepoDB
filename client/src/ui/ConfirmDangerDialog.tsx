@@ -42,17 +42,17 @@ export function ConfirmDangerDialog({
       title={title}
     >
       <form onSubmit={submit} className="space-y-4">
-        <p className="text-xs leading-relaxed text-chalk-dim">{description}</p>
+        <p className="text-xs leading-relaxed text-fg-muted">{description}</p>
         <label className="block space-y-1.5 text-xs">
-          <span className="text-chalk-dim">
-            Type <code className="rounded-sm bg-ink-950 px-1.5 py-0.5 font-code text-chalk">{confirmWord}</code> to confirm
+          <span className="text-fg-muted">
+            Type <code className="rounded-md bg-bg px-1.5 py-0.5 font-code text-fg">{confirmWord}</code> to confirm
           </span>
           <input
             type="text"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             autoComplete="off"
-            className="w-full rounded-sm border border-rule bg-ink-950 px-3 py-2 font-code text-xs text-chalk"
+            className="w-full rounded-md border border-border bg-bg px-3 py-2 font-code text-xs text-fg"
           />
         </label>
         <div className="flex justify-end gap-2">

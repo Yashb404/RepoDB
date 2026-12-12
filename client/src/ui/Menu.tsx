@@ -3,9 +3,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 export function Menu({
   trigger,
   children,
+  align = 'right',
+  placement = 'below',
+  triggerClassName = 'flex cursor-pointer items-center gap-2 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs text-fg hover:bg-surface-2',
 }: {
   trigger: ReactNode;
   children: (close: () => void) => ReactNode;
+  align?: 'left' | 'right';
+  placement?: 'below' | 'above';
+  triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -33,14 +39,14 @@ export function Menu({
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((o) => !o)}
-        className="flex cursor-pointer items-center gap-2 rounded-sm border border-rule bg-ink-900 px-2.5 py-1.5 text-xs text-chalk hover:border-chalk-dim"
+        className={triggerClassName}
       >
         {trigger}
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-1.5 min-w-44 rounded-sm border border-rule bg-ink-900 py-1 shadow-lg"
+          className={`absolute z-50 min-w-48 rounded-lg border border-border bg-surface p-1 shadow-card ${align === 'right' ? 'right-0' : 'left-0'} ${placement === 'below' ? 'top-full mt-1.5' : 'bottom-full mb-1.5'}`}
         >
           {children(() => setOpen(false))}
         </div>

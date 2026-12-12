@@ -1,118 +1,135 @@
-import { signInHref, useAuth } from '../core/auth';
+import { ArrowRight, Cloud, Link2, MonitorSmartphone } from 'lucide-react';
 import { Link } from '../components/Link';
+import { DiffPreview, ForkFlowPreview, PlanPreview, WorkbenchPreview } from '../components/public/Previews';
+import { Checklist, Section } from '../components/public/Section';
 import { PRESETS } from '../core/presets';
-import { Badge, Button, Card } from '../ui';
+import { howItWorksPath, playgroundPath, securityPath } from '../core/route';
+import { buttonClasses } from '../ui';
 
-const STEPS = [
-  { n: '1', title: 'Write & run in your tab', body: 'Schema, seed, and query SQL execute in a real Postgres 19 WebAssembly engine inside a Web Worker.' },
-  { n: '2', title: 'Save a link', body: 'Upload only your SQL text and title. Get a permanent link with an optional expiry (up to 90 days signed in).' },
-  { n: '3', title: 'Fork, revise, compare history', body: 'Save immutable revisions with ?rev=N links, or fork any blueprint into your own editable copy.' },
-];
-
-const FEATURES = [
-  { title: 'SQL runs locally', body: 'Every query runs in PGlite inside your browser tab. The server never executes SQL.' },
-  { title: 'Immutable revisions', body: 'Every revision gets a permanent ?rev=N URL and a commit-style message.' },
-  { title: 'Fork anything', body: 'Anyone with a link can fork a snapshot—even with unsaved local edits.' },
-  { title: 'Secret scanner', body: 'Client and server both scan for AWS keys, private keys, and credentials before upload.' },
-  { title: 'Expiring links', body: 'Links auto-expire after 1 hour, 24 hours, 7 days, 30 days, or 90 days (signed in).' },
-  { title: 'Optional GitHub accounts', body: 'Anonymous use works end to end. Sign in to edit from any device without managing keys.' },
+const LEAVES = [
+  { icon: MonitorSmartphone, title: 'Run', body: 'Nothing. The query runs in Postgres inside this tab.' },
+  { icon: Cloud, title: 'Save', body: 'The SQL text and the title, so the link works for others.' },
+  { icon: Link2, title: 'Local-only link', body: 'Nothing. The SQL rides in the part of the address browsers never send.' },
 ];
 
 export function LandingPage() {
-  const { enabled, user } = useAuth();
-
   return (
-    <div className="space-y-12 pb-6">
-      {/* Hero */}
-      <section className="space-y-5 pt-4">
-        <Badge tone="accent">Postgres 19 · WebAssembly · In-browser</Badge>
-        <h1 className="max-w-3xl font-display text-4xl leading-tight font-normal tracking-tight text-chalk sm:text-5xl">
-          Real Postgres in your browser. Share it like a repo.
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-chalk-dim">
-          Draft schemas, seed data, and queries in an isolated Postgres tab. Save a link, version revisions, and fork repros without spinning up a server.
+    <>
+      <section className="relative overflow-hidden">
+        <div aria-hidden="true" className="hero-ground pointer-events-none absolute inset-0" />
+        <div className="relative mx-auto max-w-6xl px-5 pt-16 pb-20 lg:px-8 lg:pt-24">
+          <div className="reveal mx-auto max-w-3xl text-center">
+            <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs text-fg-muted">
+              <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
+              Postgres compiled to WebAssembly, running in your tab
+            </p>
+            <h1 className="mt-6 text-4xl font-semibold tracking-tight text-balance text-fg sm:text-6xl">
+              Real Postgres in your browser. <span className="text-brand-fg">Share it like a repo.</span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-fg-muted sm:text-lg">
+              RepoDB runs Postgres inside your browser tab. Write a schema, seed it, query it, then share the SQL as a link that others can run, fork and
+              send back.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <Link to={playgroundPath()} className={`${buttonClasses('primary')} h-10 px-5 text-sm`}>
+                Open the playground
+              </Link>
+              <Link to={howItWorksPath} className={`${buttonClasses('secondary')} h-10 px-5 text-sm`}>
+                How it works
+              </Link>
+            </div>
+          </div>
+          <div className="reveal mx-auto mt-14 max-w-5xl" style={{ ['--i' as string]: 2 }}>
+            <WorkbenchPreview />
+          </div>
+        </div>
+      </section>
+
+      <Section eyebrow="01 · Run" title="Run SQL in a fresh database, every time" visual={<PlanPreview />}>
+        <p>
+          Each run starts an empty Postgres in a Web Worker, applies your schema and seed, then runs the query. Errors come back with the pane, the line
+          and the SQLSTATE. A runaway query stops when you press Stop.
         </p>
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          <Link
-            to="/new"
-            className="inline-flex items-center justify-center rounded-sm bg-signal px-4 py-2 text-xs font-semibold text-ink-950 transition-colors hover:bg-signal-soft"
-          >
-            Open the playground
+        <Checklist
+          items={[
+            'EXPLAIN ANALYZE shows the real plan',
+            'JSONB, window functions, CTEs and indexes behave as they do on a server',
+            'Nothing is uploaded until you press Save',
+          ]}
+        />
+      </Section>
+
+      <Section eyebrow="02 · Share" title="Share a link, fork it, send it back" visual={<ForkFlowPreview />} flip tinted>
+        <p>
+          Save gives you a link anyone can open and run. Each save is a revision with its own permanent address. Anyone with the link can fork it into a
+          copy of their own, change it, and propose the change back.
+        </p>
+      </Section>
+
+      <Section eyebrow="03 · Review" title="Review a proposal like a pull request" visual={<DiffPreview />}>
+        <p>
+          The owner sees the files changed against the current version. Accept adds the proposal as a new revision. Decline closes it. If the original
+          moved on after the fork, the page says so before you accept.
+        </p>
+      </Section>
+
+      <section className="border-t border-border bg-surface/60">
+        <div className="mx-auto max-w-6xl px-5 py-20 lg:px-8 lg:py-28">
+          <div className="max-w-2xl space-y-4">
+            <p className="font-code text-xs text-brand-fg">04 · Privacy</p>
+            <h2 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">What leaves your tab</h2>
+            <p className="text-[15px] leading-relaxed text-fg-muted">
+              Running a query sends nothing to a server. Saving uploads the SQL text and title, and nothing else.
+            </p>
+          </div>
+          <ul className="mt-10 grid gap-4 md:grid-cols-3">
+            {LEAVES.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="rounded-xl border border-border bg-surface p-5">
+                <Icon size={18} aria-hidden="true" className="text-brand" />
+                <p className="mt-4 text-sm font-semibold text-fg">{title}</p>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-fg-muted">{body}</p>
+              </li>
+            ))}
+          </ul>
+          <Link to={securityPath} className="mt-8 inline-flex items-center gap-1.5 text-sm font-medium text-brand-fg hover:underline">
+            Read the security page <ArrowRight size={14} aria-hidden="true" />
           </Link>
-          {enabled && user && (
-            <Link
-              to="/me"
-              className="inline-flex items-center justify-center rounded-sm border border-rule bg-ink-850 px-4 py-2 text-xs text-chalk transition-colors hover:border-chalk-dim"
-            >
-              Your dashboard
-            </Link>
-          )}
-          {enabled && !user && (
-            <a
-              href={signInHref('/me')}
-              className="inline-flex items-center justify-center rounded-sm border border-rule bg-ink-850 px-4 py-2 text-xs text-chalk transition-colors hover:border-chalk-dim"
-            >
-              Sign in with GitHub
-            </a>
-          )}
         </div>
       </section>
 
-      {/* How it works */}
-      <section className="space-y-4">
-        <h2 className="text-xs font-semibold tracking-wider text-chalk-dim uppercase">How it works</h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          {STEPS.map((s) => (
-            <Card key={s.n} className="space-y-2">
-              <span className="text-[11px] font-semibold text-signal-soft">Step {s.n}</span>
-              <h3 className="text-sm font-medium text-chalk">{s.title}</h3>
-              <p className="text-xs leading-relaxed text-chalk-dim">{s.body}</p>
-            </Card>
-          ))}
+      <section className="border-t border-border">
+        <div className="mx-auto max-w-6xl px-5 py-20 lg:px-8 lg:py-28">
+          <h2 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Start from an example</h2>
+          <ul className="mt-10 grid gap-4 md:grid-cols-3">
+            {PRESETS.map((preset) => (
+              <li key={preset.id}>
+                <Link
+                  to={playgroundPath(preset.id)}
+                  className="group flex h-full flex-col rounded-xl border border-border bg-surface p-5 transition-[transform,border-color] hover:-translate-y-0.5 hover:border-brand/50"
+                >
+                  <span className="text-sm font-semibold text-fg">{preset.title}</span>
+                  <span className="mt-2 flex-1 text-[13px] leading-relaxed text-fg-muted">{preset.blurb}</span>
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-fg">
+                    Open in the playground <ArrowRight size={14} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
-      {/* Feature grid */}
-      <section className="space-y-4">
-        <h2 className="text-xs font-semibold tracking-wider text-chalk-dim uppercase">Built for reproducible SQL</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f) => (
-            <Card key={f.title} className="space-y-1.5">
-              <h3 className="text-xs font-semibold text-chalk">{f.title}</h3>
-              <p className="text-xs leading-relaxed text-chalk-dim">{f.body}</p>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      {/* Privacy strip */}
-      <Card className="flex flex-wrap items-center justify-between gap-4 border-rule/80 bg-ink-900/60">
-        <div className="space-y-1">
-          <h2 className="text-xs font-semibold text-chalk">Privacy by design</h2>
-          <p className="text-xs text-chalk-dim">
-            <strong className="text-chalk">Uploaded on Save:</strong> SQL text and title only.{' '}
-            <strong className="text-chalk">Never leaves your tab:</strong> query execution and result rows.
+      <section className="border-t border-border">
+        <div className="mx-auto max-w-6xl px-5 py-24 text-center lg:px-8">
+          <h2 className="text-3xl font-semibold tracking-tight text-balance text-fg sm:text-5xl">Paste a bug report as a working database</h2>
+          <p className="mx-auto mt-4 max-w-xl text-[15px] text-fg-muted">
+            Open the playground, paste the schema and the rows, and send a link instead of a wall of text.
           </p>
-        </div>
-        <Link to="/new">
-          <Button variant="secondary" size="sm">
-            Try it now
-          </Button>
-        </Link>
-      </Card>
-
-      {/* Try an example */}
-      <section className="space-y-4">
-        <h2 className="text-xs font-semibold tracking-wider text-chalk-dim uppercase">Try an example</h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          {PRESETS.map((p) => (
-            <Link key={p.id} to={`/new?preset=${encodeURIComponent(p.id)}`} className="block rounded-sm border border-rule bg-ink-900/90 p-5 transition-colors hover:border-chalk-dim">
-              <h3 className="text-sm font-medium text-chalk">{p.title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-chalk-dim">{p.blurb}</p>
-            </Link>
-          ))}
+          <Link to={playgroundPath()} className={`${buttonClasses('primary')} mt-8 h-10 px-5 text-sm`}>
+            Start a blueprint
+          </Link>
         </div>
       </section>
-    </div>
+    </>
   );
 }

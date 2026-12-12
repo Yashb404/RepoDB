@@ -3,16 +3,16 @@ import type { ReactNode } from 'react';
 export type BadgeTone = 'neutral' | 'accent' | 'ok' | 'warn' | 'danger';
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: 'border-rule bg-ink-850 text-chalk-dim',
-  accent: 'border-signal/40 bg-signal/15 text-signal-soft',
-  ok: 'border-ok/40 bg-ok/15 text-ok',
-  warn: 'border-signal-soft/50 bg-signal/20 text-signal-soft',
-  danger: 'border-fault/50 bg-fault/15 text-fault',
+  neutral: 'border-border-strong bg-surface-2 text-fg-muted',
+  accent: 'border-brand/40 bg-brand/10 text-brand-fg',
+  ok: 'border-ok/40 bg-ok/10 text-ok',
+  warn: 'border-warn/40 bg-warn/10 text-warn',
+  danger: 'border-danger/40 bg-danger/10 text-danger',
 };
 
 export function Badge({ tone = 'neutral', children, className = '' }: { tone?: BadgeTone; children: ReactNode; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-[11px] ${TONE_CLASSES[tone]} ${className}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${TONE_CLASSES[tone]} ${className}`}>
       {children}
     </span>
   );

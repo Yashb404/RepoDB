@@ -9,6 +9,8 @@ All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`
 | Path | Builder | Purpose |
 |---|---|---|
 | `/` | `landingPath` | Public landing page. Must **not** load PGlite or the Web Worker. |
+| `/how-it-works` | `howItWorksPath` | Public page: the six-step flow and what runs where. Must **not** load PGlite or the Web Worker. |
+| `/security` | `securityPath` | Public page: what the server stores, owner keys, scanner, expiry, CSP. Must **not** load PGlite or the Web Worker. |
 | `/new` (`?preset=<id>`) | `playgroundPath(preset?)` | Scratch SQL workspace with presets. |
 | `/local` (`#v1.<payload>`) | `localPath` | Decodes a local-only link from the URL `#fragment`; never uploads or auto-runs SQL. |
 | `/b/:slug` (`?rev=N`) | `blueprintPath(slug, rev, 'sql')` | Blueprint SQL tab (view/run, owner save revision, fork). |

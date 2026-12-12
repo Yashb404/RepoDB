@@ -3,7 +3,7 @@ import { EditorState, Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
-import { cyanotype } from '../editorTheme';
+import { editorTheme } from '../editorTheme';
 
 type Props = {
   value: string;
@@ -32,7 +32,7 @@ export function SqlEditor({ value, label, onChange, onRun }: Props) {
         extensions: [
           basicSetup,
           sql({ dialect: PostgreSQL }),
-          cyanotype,
+          editorTheme,
           Prec.highest(keymap.of([{ key: 'Mod-Enter', run: () => (callbacks.current.onRun(), true) }])),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) callbacks.current.onChange(update.state.doc.toString());
