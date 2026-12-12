@@ -1,7 +1,7 @@
 import os from 'node:os';
 import { PGlite } from '@electric-sql/pglite';
-import { PRESETS } from '../../client/src/presets.js';
-import { runScript } from '../../client/src/runner/core.js';
+import { PRESETS } from '../../client/src/core/presets.js';
+import { runScript } from '../../client/src/core/runner/core.js';
 
 const RUNS = 10;
 

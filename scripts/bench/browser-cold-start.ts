@@ -6,6 +6,8 @@ import { chromium, type Browser } from '@playwright/test';
 const RUNS = Number(process.env.RUNS ?? 10);
 const PORT = 4174;
 const BASE_URL = `http://localhost:${PORT}/`;
+// The landing page never loads Postgres (D76), so the engine is measured on the playground.
+const PLAYGROUND_URL = `${BASE_URL}new`;
 
 function percentile(sorted: number[], p: number): number {
   const idx = Math.ceil((p / 100) * sorted.length) - 1;
@@ -77,7 +79,7 @@ async function measureSuite(browser: Browser, throttled: boolean) {
     }
 
     const t0 = performance.now();
-    await page.goto(BASE_URL);
+    await page.goto(PLAYGROUND_URL);
     await page.getByText(/● Postgres \d+/).waitFor({ state: 'visible', timeout: 60_000 });
     engineReadyMs.push(performance.now() - t0);
 
@@ -110,12 +112,44 @@ async function measureSuite(browser: Browser, throttled: boolean) {
   }
 }
 
+/** Landing page: time to the hero heading, bytes it pulls in, and proof it fetches no wasm or worker. */
+async function measureLanding(browser: Browser) {
+  const headingMs: number[] = [];
+  const kb: number[] = [];
+  let engineRequests = 0;
+  for (let i = 0; i < RUNS; i++) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    let total = 0;
+    const bodies: Promise<void>[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('.wasm') || req.url().includes('worker')) engineRequests++;
+    });
+    page.on('response', (res) => {
+      bodies.push(res.body().then((b) => void (total += b.byteLength)).catch(() => {}));
+    });
+    const t0 = performance.now();
+    await page.goto(BASE_URL);
+    await page.getByRole('heading', { level: 1 }).waitFor({ state: 'visible', timeout: 30_000 });
+    headingMs.push(performance.now() - t0);
+    await page.waitForLoadState('networkidle');
+    await Promise.all(bodies);
+    kb.push(total / 1024);
+    await context.close();
+  }
+  console.log('\n=== Landing page (localhost) ===');
+  summarize('Navigation -> hero heading', headingMs);
+  summarize('Transferred (uncompressed)', kb, 'KB');
+  console.log(`Postgres wasm/worker requests: ${engineRequests}`);
+}
+
 async function main() {
   const preview = await startPreview();
   const browser = await chromium.launch();
   try {
     console.log(`Date: ${new Date().toISOString()}`);
     console.log(`Node: ${process.version} | Chrome: ${browser.version()} | OS: ${os.type()} ${os.release()} | CPU: ${os.cpus()[0]?.model ?? 'unknown'} (${os.cpus().length} cores) | RAM: ${(os.totalmem() / 1024 ** 3).toFixed(1)} GiB`);
+    await measureLanding(browser);
     await measureSuite(browser, false);
     await measureSuite(browser, true);
   } finally {

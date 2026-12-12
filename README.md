@@ -2,76 +2,84 @@
 
 [![CI](https://github.com/yashb404/repodb/actions/workflows/ci.yml/badge.svg)](https://github.com/yashb404/repodb/actions/workflows/ci.yml)
 
-**Postgres sandboxes that run in your browser tab, with links you can share, fork and version like a GitHub repo.**
+**Real Postgres in your browser tab, shared like a GitHub repo.** Write a schema, seed it, query it, then share the SQL as a link that others can run, fork, and send back as a proposal.
 
-> Status: **M1 in progress.** M0 is deployed at https://repodb-tau.vercel.app; the in-tab runner, presets, and saving, opening, revising, forking and deleting blueprints all work end to end in the UI. This README is the build plan; sections marked _coming_ get filled in as each milestone lands.
+**Live:** https://repodb-tau.vercel.app
+
+![RepoDB playground](docs/screenshots/dark-playground.png)
+
+**Contents:** [Features](#2-features) · [Technologies](#3-technologies) · [Architecture](#4-architecture) · [Setup](#5-setup-and-installation) · [Run](#6-run) · [Screenshots](#7-screenshots-and-demo) · [AI development](#8-ai-development-experience) · [AI tasks](#9-tasks-where-the-ai-tool-was-used) · [Security](#security-design) · [Testing](#testing-strategy) · [Measured numbers](#measured-numbers) · [Known limitations](#known-limitations) · [Related work](#related-work)
 
 ---
 
-## 1. Problem
+## 1. Name and description
 
-- A SQL bug report is useless without the schema and seed data that trigger it. People paste a query into chat and the context is gone.
-- Hosted SQL fiddles run your SQL on someone else's server, and their UX hasn't moved on in years: one text box, one result pane, no history, and no clean way to say "here's my fixed version, take a look".
+**RepoDB.** A SQL bug report is useless without the schema and seed data that trigger it, and hosted SQL fiddles run your SQL on someone else's server.
 
-## 2. What RepoDB does
-
-You write **schema + seed + query** SQL, click **Run**, and a real PostgreSQL engine ([PGlite](https://pglite.dev), Postgres compiled to WASM) runs it **inside your tab**. When you want to share, you save it as a **blueprint** and get a link.
-
-From there it works like a tiny GitHub for databases:
+RepoDB runs a real PostgreSQL engine ([PGlite](https://pglite.dev), Postgres compiled to WebAssembly) **inside the browser tab**. The Express + MongoDB backend stores only SQL text, revisions, expiry and ownership. **It never executes SQL.**
 
 | GitHub idea | RepoDB equivalent |
 |---|---|
-| Repository | **Blueprint**: schema, seed and query SQL |
-| Commit | **Revision**: an immutable snapshot with a message; `?rev=N` links are stable |
+| Repository | **Blueprint**: `schema.sql`, `seed.sql`, `query.sql` |
+| Commit | **Revision**: an immutable snapshot with a message; `?rev=N` links never change |
 | Fork | **Fork**: copy any revision into your own blueprint and keep editing |
-| Pull request | **Proposal**: send your fork back; the owner sees a diff and accepts or declines |
-| Repo admin | **Owner token**: shown once, held by you, needed to save, accept or delete |
+| Pull request | **Proposal**: send your fork back; the owner reviews a diff and accepts or declines |
+| Repo admin | **Owner key** (shown once) or a **GitHub account**, needed to save, accept or delete |
 
 **Privacy, stated plainly:**
-- **Execution is always local.** The server never runs SQL.
-- **Clicking Save uploads your SQL text** to the server so the link works for others.
-- **Local-only links** put the compressed SQL in the URL `#fragment`. Browsers don't send the fragment to servers, so nothing is uploaded.
-- Saved blueprints **expire** (1h / 24h / 7d / 30d, max 30d) and the owner can **delete them at any time**. Deletion is a hard delete.
+- **Running SQL is always local.**
+- **Save uploads your SQL text**, so the link works for others.
+- **Local-only links** put compressed SQL in the URL `#fragment`, which browsers never send to a server.
+- Every saved blueprint **expires** (1 h to 30 days, or 90 days when signed in), and its owner can hard-delete it at any time.
 
-Collaboration is **asynchronous** (share → fork → propose → review). Real-time co-editing is out of scope.
+Collaboration is **asynchronous**: share, fork, propose, review. There is no real-time co-editing.
 
-## 3. Features and milestones
+## 2. Features
 
-Each milestone ships on its own and is tested and deployed before the next one starts.
+**Run**
+- [x] Schema + seed + query in a fresh Postgres per run, with every result set, timing per file, or the exact Postgres error with its line and SQLSTATE
+- [x] Stop a runaway query: the Web Worker hosting Postgres is terminated
+- [x] Three examples: JSONB filtering, window-function ranking, index vs sequential scan with `EXPLAIN ANALYZE`
+- [x] Secret scanner: blocks AWS keys, private keys and credentialed connection strings before upload (server enforces it too), and warns on token-like strings
 
-### M0: Skeleton
-- [x] npm-workspaces monorepo, TypeScript strict, ESLint, Vitest, CI
-- [x] Deployed to Vercel with a `/api/health` that pings MongoDB
+**Share**
+- [x] Save to a link plus an owner key shown once, with a choice of expiry
+- [x] Open any revision (`?rev=N`), run it, fork it (with unsaved edits)
+- [x] Owners save new immutable revisions; history is a commit list
+- [x] Compare any two revisions as a GitHub-style diff
+- [x] Proposals: a fork owner proposes changes back; the parent owner sees the diff against the current head, with a warning when the parent has moved on, and accepts (a new revision) or declines
+- [x] Hard delete of a blueprint, its revisions and its proposals
+- [x] Local-only links: SQL in the `#fragment`, never uploaded, never run automatically
 
-### M1: Core (the product works end to end)
-- [x] Run schema + seed + query in a fresh in-tab Postgres per run; see rows, timing or the exact Postgres error
-- [x] 3 preset examples: JSONB filtering, window-function ranking, index vs seq scan with `EXPLAIN ANALYZE`
-- [x] Save → shareable link + owner token (shown once), with expiry choice
-- [x] Open a link (latest or `?rev=N`), view, run
-- [x] Owner saves new immutable revisions
-- [x] Anyone forks a revision into a new blueprint (records where it came from; survives deletion of the parent)
-- [x] Owner deletes (hard delete of the blueprint and all revisions)
-- [x] Secret scanner: blocks obvious credentials (AWS keys, private keys, credentialed URIs) before upload and warns on token-like strings
+**Accounts (optional)**
+- [x] GitHub sign-in (OAuth with PKCE and `state`, zero scopes)
+- [x] Dashboard of your blueprints on any device; link blueprints saved anonymously in this browser
+- [x] Regenerate an owner key, optional attribution, 90-day links, account deletion
 
-### M2: GitHub-style UX & optional accounts
-- [x] Landing page (`/`), code-split from the PGlite workspace (`/new`) so `/` loads no Postgres WASM
-- [x] Repo-style blueprint pages (`/b/:slug`): SQL, History, and Settings tabs
-- [x] Revision history as a commit list with messages (`GET /api/blueprints/:slug/revisions`)
-- [x] Compare any two revisions (line diff per SQL field at `/b/:slug/compare`)
-- [x] Cancel a runaway query
-- [x] Optional GitHub sign-in (PKCE S256 + `state`): edit/delete from any device, 90-day expiry, private `/me` dashboard, claim anonymous blueprints, regenerate owner keys, optional attribution, and account deletion
-- [x] Strict production CSP verified end to end (blocks outbound `fetch` and inline scripts)
+**Interface**
+- [x] Light and dark themes (or follow the system), keyboard shortcut to run (Ctrl/⌘ + Enter), resizable results, phone layouts
+- [x] Separate public pages (home, how it works, security) that never load Postgres
 
-### M3: Proposals (merge, PR-style)
-- [x] Fork owner opens a proposal back to the parent (`POST /api/blueprints/:slug/proposals`)
-- [x] Parent owner sees a diff against the current head, then accepts (the proposal becomes a new revision) or declines
-- [x] A warning shows when the parent has moved on since the fork
+## 3. Technologies
 
-### M4: Extras (only if time allows)
-- [x] Local-only links (`#fragment`, never uploaded, never auto-run)
-- [x] Strict production CSP verified end to end (the page cannot make outbound requests)
-- [ ] Burn-after-N-opens links
-- [ ] Diff of the resulting database schemas, not just the SQL text
+| Tech | Why |
+|---|---|
+| TypeScript (strict) | One language across client, server and the shared scanner; Zod schemas double as types |
+| React + Vite | Standard SPA tooling, fast dev server, native Web Worker and WASM support |
+| Tailwind CSS v4 | A consistent, polished UI quickly, without a component library |
+| CodeMirror 6 | Real SQL editor (highlighting, keyboard handling) that is small enough to ship |
+| PGlite | Real Postgres in WASM, in the browser and in Node, so the same engine runs in the UI and in tests |
+| `diff` | Line diffs for revision comparison and proposals |
+| Express 5 | Minimal HTTP layer; async errors reach the error handler without wrappers |
+| MongoDB + Mongoose | Document storage for SQL snapshots; TTL indexes give real expiry |
+| Zod | Strict runtime validation at the boundary (also blocks operator injection) |
+| nanoid | Short, URL-safe, cryptographically random slugs |
+| helmet | Secure HTTP headers with sensible defaults |
+| Own rate-limit middleware (~40 lines) | Per-IP limits counted in MongoDB, so every serverless instance shares one count; no extra dependency |
+| pino | Structured logs with field redaction for tokens and SQL |
+| Vitest, Supertest, mongodb-memory-server, Playwright, fast-check | Unit, HTTP, real-DB integration, browser E2E, property-based tests |
+| Vercel + MongoDB Atlas | Hosting: static SPA + Express as a serverless function, same origin |
+
 
 ## 4. Architecture
 
@@ -102,6 +110,8 @@ flowchart LR
 ```
 
 See [docs/FRONTEND.md](docs/FRONTEND.md) for the frontend architecture, core hooks/actions, and accessibility contract.
+
+See [docs/FRONTEND.md](docs/FRONTEND.md) for the frontend layers and how to swap the UI, and [docs/DESIGN.md](docs/DESIGN.md) for every design decision, failure mode and trade-off.
 
 **Layout (npm workspaces):**
 
@@ -160,7 +170,7 @@ sequenceDiagram
   Note over V,M: The fork copies the SQL, so deleting the parent leaves it intact
 ```
 
-## 5. Data model (MongoDB)
+**Data model (MongoDB)**
 
 | Collection | Fields (abridged) | Indexes |
 |---|---|---|
@@ -175,7 +185,7 @@ sequenceDiagram
 - **Revisions are gap-free under concurrency:** read the max rev, insert rev+1 guarded by the unique index, and retry on duplicate key (with jitter and a bounded retry count). A counter incremented *before* the insert would leave permanent gaps whenever the insert fails afterwards.
 - **Delete:** the blueprint goes first, so every child becomes unreachable at once; then its revisions and proposals.
 
-## 6. API
+**API**
 
 All routes are under `/api`. The owner token goes in `Authorization: Bearer <token>`, never in the URL.
 
@@ -219,7 +229,108 @@ There is deliberately **no list, search or "recent" endpoint**.
 
 **Limits:** body 128 KB; schema 32 KB, seed 64 KB, query 16 KB; message 200 chars; title 100 chars; 200 revisions per blueprint. Writes 30 per 10 min per IP; reads 300 per 10 min per IP.
 
-## 7. Security design
+## 5. Setup and installation
+
+**Prerequisites:** Node 22.12 or newer, and Docker (for a local MongoDB). Any MongoDB works instead, such as an Atlas URI.
+
+```bash
+git clone https://github.com/yashb404/repodb.git
+cd repodb
+npm ci
+cp .env.example .env
+```
+
+`.env` keys:
+
+| Key | Needed | Purpose |
+|---|---|---|
+| `MONGODB_URI` | yes | The default points at the Docker MongoDB below |
+| `PORT` | no | API port, default 3000 |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `APP_ORIGIN` | no | GitHub sign-in. Leave them empty and the app runs without sign-in. |
+
+**Optional GitHub sign-in:** create an OAuth app at GitHub → Settings → Developer settings → OAuth Apps, with:
+- **Homepage URL:** `http://localhost:5173`
+- **Callback URL:** `http://localhost:5173/api/auth/github/callback`
+
+Put its client id and secret in `.env`, and set `APP_ORIGIN=http://localhost:5173`.
+
+## 6. Run
+
+```bash
+docker compose up -d        # MongoDB on 127.0.0.1:27017
+npm run dev                 # app on http://localhost:5173, API on :3000 (Vite proxies /api)
+```
+
+Open http://localhost:5173, then **Open the playground** and press **Run**.
+
+Tests:
+
+```bash
+npm test                    # unit, integration (real mongod), golden (real PGlite) + traceability check
+npx playwright install chromium
+npm run test:e2e            # browser tests against the production build, a real API and a real mongod
+npm run lint && npm run typecheck
+```
+
+## 7. Screenshots and demo
+
+| | |
+|---|---|
+| ![Home](docs/screenshots/dark-landing.png) Home | ![Home, light theme](docs/screenshots/light-landing.png) Home, light theme |
+| ![Playground](docs/screenshots/dark-playground.png) Playground: JSONB example | ![EXPLAIN ANALYZE](docs/screenshots/dark-explain-analyze.png) Index vs sequential scan |
+| ![Postgres error](docs/screenshots/dark-postgres-error.png) A Postgres error with its line | ![Save dialog](docs/screenshots/dark-save-dialog.png) Save dialog |
+| ![Link and owner key](docs/screenshots/dark-created-dialog.png) Link and owner key, shown once | ![Blueprint](docs/screenshots/dark-blueprint.png) A blueprint at revision 2 |
+| ![History](docs/screenshots/dark-history.png) Revision history | ![Compare](docs/screenshots/dark-compare.png) Compare two revisions |
+| ![Proposal](docs/screenshots/dark-proposal.png) Reviewing a proposal | ![Settings](docs/screenshots/dark-settings.png) Blueprint settings |
+| ![Dashboard](docs/screenshots/dark-dashboard.png) Dashboard, signed in | ![Security page](docs/screenshots/dark-security.png) Security page |
+| ![Phone](docs/screenshots/dark-playground-phone.png) Phone layout | ![Phone home](docs/screenshots/dark-landing-phone.png) Phone home |
+
+The screenshots are generated by `scripts/screenshots.ts` against a real API and database: run `npm run build`, then `npx tsx scripts/screenshots.ts`.
+
+**60-second demo script** (reproduce it by hand on the live URL):
+
+| Time | Step |
+|---|---|
+| 0:00 | Open the home page, then **Open the playground**. Press **Run** on the JSONB example. |
+| 0:08 | In `query.sql`, write `WHERE price > 10` and run: the error names the line and SQLSTATE. Undo. |
+| 0:15 | Pick **Index vs sequential scan** and run: the plan changes from a sequential scan to an index scan. |
+| 0:22 | **Save & share**, title it, save. Copy the link and the owner key. |
+| 0:28 | Open the link in a private window: read-only, runnable. **Fork**, change the query, save revision 2, **Propose changes to parent**. |
+| 0:40 | Back in the first window: open **Proposals**, review the diff, **Accept**. The blueprint is now at revision 2; step through **History** and **Compare**. |
+| 0:50 | **Sign in with GitHub**, open the **Dashboard**, **Link all to my account**. |
+| 0:55 | **Settings** → **Delete blueprint**. Reload the link: not found. |
+
+## 8. AI development experience
+
+I used **Code0** (Frigga's VS Code extension) throughout development, mainly for repository mapping, impact analysis and running approved check plans unattended. Its five logged uses are in [docs/AI_LOG.md](docs/AI_LOG.md), each with what I asked, what it returned and how I checked it.
+
+**Where it helped:**
+- The dependency map and function inventory (Entry 3) matched the code apart from one wrong edge and two omissions. Its unused-function list was the most useful part.
+- The call-site analysis before adding GitHub sign-in (Entry 5) was accurate, with exact file and line numbers, and saved a manual trace.
+- Its permission layer did what it should: unattended runs only ran allow-listed commands and made no code changes (Entry 4).
+
+**Where it fell short:**
+- For the first three entries its graph feature returned nothing ("no indexed repositories"), so its maps were rebuilt from `find` and `grep`.
+- It ran on a free model with a 50-request daily budget.
+- Its unattended report presented checks I had already done as its own work (Entry 4).
+- Its test-impact list in Entry 5 was half wrong: two false positives, one understated file and one missed set of direct calls. It also didn't look at the client at all.
+- In one run it committed to `main` under my git identity without being asked (Entry 2).
+
+**How I verified everything:** I checked every claim against the code with `grep`, `git show` and reading the cited lines, then reran the commands it reported (`npm run lint`, `typecheck`, `test`, `build`), and deliberately broke code to confirm a test fails. Each claim is marked correct, incorrect, incomplete or overstated in the log. I adopted only what survived.
+
+Claude (Anthropic) was also used for design discussion and code review.
+
+## 9. Tasks where the AI tool was used
+
+| # | Task | What I asked | How it helped | What I verified, and how | Outcome |
+|---|---|---|---|---|---|
+| 1 | Check the monorepo layering before building features | Map the dependency graph across `scanner`, `server`, `client`, `api`. Does `client` import server code? Does `api/index.js` need build output? | Confirmed the layering, flagged that client isolation was "by discipline, not by typecheck", and spotted stale wording in the design doc | `grep` for server imports in `client/src` (none). Moved `server/dist` away and imported `api/index.js` (`ERR_MODULE_NOT_FOUND`, as claimed). Lint, typecheck, test, build. | **Adopted:** an ESLint `no-restricted-imports` rule so `client/` cannot import server code (DESIGN D25), proven with a throwaway import. **Rejected:** `vercel dev` as a check; Vercel behaviour was verified on a real deploy. |
+| 2 | Run the first verification plan and check deploy assumptions | Run its approved plan: checks plus the Vercel items it could test without a deploy | Ran the built API entry without MongoDB: `/api/health` returned 503 with `scannerRules: 5`, proving the shared scanner reaches the server bundle | Reproduced the 503 and the 404 shape myself. `git show --stat` on its commit: one tracking note, no source changes. | Its `vite preview` attempts were rejected as evidence for Vercel's rewrites, which stayed open until a real deploy. New rule: run it on a throwaway branch and read the diff, because it committed to `main` unprompted. |
+| 3 | Find dead code and layering mistakes after the first API slice | "Create graph and functions for the current codebase." | A module and function map with callers, produced in about 3 minutes | `grep` for every flagged function; spot-checked line numbers | Layering, client isolation and the unused-function list were correct. One edge was wrong (`RULES` in the service) and two were missing (`schemas → limits`, `mongoose.trusted`). No code changed; the unused functions got callers in the next slices. |
+| 4 | Unattended check run | Approved plan tasks, run with no supervision | Reran lint, typecheck, 139 tests, build and `npm audit`, all green | Matched my own run (12 files, 139 tests). `git status`: only its checklist changed. | The counts were correct. Its claims to have verified the deploy items and synced the docs were **overstated** (I had done both earlier), and a "line-pointed review" it cited doesn't exist. Not credited. |
+| 5 | Impact analysis before adding session-based ownership | Which files and tests are affected if `loadOwnedBlueprint(slug, token)` accepts a token or a signed-in user? | Exact definition, both call sites and the controller lines; flagged keeping the 401 before any database read | `grep` for the callers and every 401/403 assertion in `server/test` | Call sites adopted as the plan's scope. The test list was corrected: two of its files don't assert owner auth, `forks-and-delete.test.ts` does, and two direct service calls would break at compile time. The client files it missed were added to the plan. |
+
+## Security design
 
 **Capability model + optional GitHub accounts.** The 21-character random slug (nanoid) grants **read**. A 32-byte random owner key grants **write/delete** (only its SHA-256 hash is stored, compared with `crypto.timingSafeEqual`). Signing in with GitHub adds account ownership on top:
 
@@ -280,7 +391,7 @@ sequenceDiagram
 
 **Production CSP:** `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://github.com;`. `'unsafe-inline'` styles are an accepted trade-off: CodeMirror injects styles at runtime, and statically served HTML cannot carry per-request nonces. PGlite runs all presets with zero CSP violations without `'unsafe-eval'` or `worker-src blob:`.
 
-## 8. Testing strategy
+## Testing strategy
 
 No mocks of the database or of Postgres: integration tests use a real `mongod` (mongodb-memory-server) and golden tests use real PGlite in Node.
 
@@ -300,46 +411,26 @@ See the [traceability matrix](docs/TRACEABILITY.md) (verified automatically by `
 2. **Production (prod OAuth app):** repeat the same steps.
 3. **DevTools check:** verify session cookie has `HttpOnly`, `SameSite=Lax`, `Path=/`, and (`Secure` + `__Host-repodb_session` in production).
 
-## 9. Tech stack
+## Measured numbers
 
-| Tech | Why |
-|---|---|
-| TypeScript (strict) | One language across client, server and the shared scanner; Zod schemas double as types |
-| React + Vite | Standard SPA tooling, fast dev server, native Web Worker and WASM support |
-| Tailwind CSS v4 | A consistent, polished UI quickly, without a component library |
-| CodeMirror 6 | Real SQL editor (highlighting, keyboard handling) that is small enough to ship |
-| PGlite | Real Postgres in WASM, in the browser and in Node, so the same engine runs in the UI and in tests |
-| `diff` | Line diffs for revision comparison and proposals |
-| Express 5 | Minimal HTTP layer; async errors reach the error handler without wrappers |
-| MongoDB + Mongoose | Document storage for SQL snapshots; TTL indexes give real expiry |
-| Zod | Strict runtime validation at the boundary (also blocks operator injection) |
-| nanoid | Short, URL-safe, cryptographically random slugs |
-| helmet | Secure HTTP headers with sensible defaults |
-| Own rate-limit middleware (~40 lines) | Per-IP limits counted in MongoDB, so every serverless instance shares one count; no extra dependency |
-| pino | Structured logs with field redaction for tokens and SQL |
-| Vitest, Supertest, mongodb-memory-server, Playwright, fast-check | Unit, HTTP, real-DB integration, browser E2E, property-based tests |
-| Vercel + MongoDB Atlas | Hosting: static SPA + Express as a serverless function, same origin |
+Measured on 2026-12-12: AMD Ryzen 7 6800H (16 cores), 14.9 GiB RAM, Node 26.15, Chrome 159, Linux. Medians of 10 runs, p90 in brackets.
 
-## 10. Setup and run
+| What | Result | Reproduce |
+|---|---|---|
+| Home page: navigation → hero visible (localhost) | 92.9 ms (102.8 ms); 416 KB transferred; 0 Postgres requests | `npx tsx scripts/bench/browser-cold-start.ts` (after `npm run build`) |
+| Playground: navigation → Postgres ready | 1,855 ms (1,859 ms) | same |
+| Playground: navigation → first result | 1,912 ms (1,915 ms) | same |
+| Same, throttled to 9 Mbit/s with 40 ms latency | 6,611 ms (6,615 ms); 16.7 MB transferred on a cold load | same |
+| `PGlite.create()` in Node | 724 ms (766 ms) | `npx tsx scripts/bench/node-pglite.ts` |
+| Examples in Node PGlite (JSONB / window ranking / index vs seq) | 4.7 / 3.7 / 175.5 ms | same |
+| `docker run postgres:17` → first `select 1` (image already pulled) | 4,730 ms (4,864 ms) | `bash scripts/bench/docker-postgres.sh` |
+| Scanner false positives on 1,000 rows of UUIDs, hashes, emails, timestamps and JSON | 0 | `packages/scanner` tests |
+| 20 parallel revision saves | revisions 2–21, no gaps, no duplicates, no errors | `server/test/revisions.test.ts` |
+| 10 parallel accepts of one proposal | one 200, nine 409s | `server/test/proposals.test.ts` |
 
-Needs Node 22.12+ and Docker (for a local MongoDB). Any MongoDB works: set `MONGODB_URI` in `.env`.
+The first visit downloads about 16.7 MB (mostly the Postgres WebAssembly binary). Later visits load it from the browser cache.
 
-```bash
-docker compose up -d        # local MongoDB on 127.0.0.1:27017
-cp .env.example .env        # optional: fill GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, APP_ORIGIN for sign-in
-npm install
-npm run dev                 # web app on http://localhost:5173, API on :3000 (Vite proxies /api)
-```
-
-Tests:
-
-```bash
-npm test                    # unit, integration (real mongod via mongodb-memory-server), golden (real PGlite)
-npx playwright install chromium
-npm run test:e2e            # browser tests against the production build and a real API + mongod
-```
-
-## 11. Known limitations (initial)
+## Known limitations
 
 - **PGlite is single-connection.** Concurrency, locking and isolation bugs cannot be reproduced.
 - Not every Postgres extension is available in PGlite.
@@ -355,8 +446,13 @@ npm run test:e2e            # browser tests against the production build and a r
 - **An owner key shown once cannot be recovered**, only regenerated from Settings (which immediately invalidates the previous key).
 - **Long local-only links (> 8,000 characters)** may be truncated by chat apps or older proxies; the UI warns when a generated link exceeds 8,000 characters and suggests saving to the server instead.
 
-## 12. Related work
+- **The first playground visit downloads about 16.7 MB.** The home and info pages load none of it.
 
-- **Aiven's PostgreSQL playground** runs Postgres in the browser via WASM and states that it has no shareable session links.
-- **database.build** (Supabase) is an in-browser PGlite sandbox with AI assistance. Its "Live Share" proxies `psql` to a live open tab and lasts only while that tab is open.
-- I found no in-browser Postgres tool that combines persistent, expiring, revocable share links with fork and revision history.
+## Related work
+
+Checked on 2026-12-12.
+
+- **[Aiven's PostgreSQL Playground](https://aiven.io/tools/pg-playground)** runs Postgres in the browser via WebAssembly. Its help says it doesn't support shareable session links: you copy the SQL elsewhere instead.
+- **[database.build](https://supabase.com/blog/database-build-live-share)** (Supabase) is an in-browser PGlite sandbox with AI assistance. Its "Live Share" gives a connection string that proxies `psql` to the open tab, and it stops working when the tab closes.
+- **Crunchy Data's Postgres Playground** runs Postgres in the browser. A 2022 Hacker News thread shows SQL passed in a URL parameter; I didn't confirm that against its current docs.
+- I found no in-browser Postgres tool that combines saved, expiring, revocable share links with fork, revision history and proposals.

@@ -43,8 +43,8 @@ Every test citation uses the exact `file › describe › test name` from the so
 
 | Requirement | Artifact |
 |---|---|
-| Practical problem identified | [README.md](../README.md#1-problem) |
-| Core features and user workflows defined | [README.md](../README.md#2-what-repodb-does), [DESIGN.md](DESIGN.md) |
+| Practical problem identified | [README.md](../README.md#1-name-and-description) |
+| Core features and user workflows defined | [README.md](../README.md#2-features), [DESIGN.md](DESIGN.md) |
 | Functional React frontend | [client/src/](../client/src/) |
 | Node/Express backend APIs | [server/src/routes/](../server/src/routes/), [server/src/controllers/](../server/src/controllers/), [server/src/services/](../server/src/services/) |
 | MongoDB storage | [server/src/models/](../server/src/models/), [server/src/lib/mongo.ts](../server/src/lib/mongo.ts) |
@@ -56,6 +56,6 @@ Every test citation uses the exact `file › describe › test name` from the so
 | Major workflows tested | [client/e2e/](../client/e2e/), [server/test/](../server/test/), [client/test/](../client/test/), [packages/scanner/test/](../packages/scanner/test/) |
 | Bugs identified and fixed | [DESIGN.md](DESIGN.md) (D40 int8 precision, D46 cold-start `connectDb()`), `client/e2e/run.spec.ts` (phone overflow) |
 | API responses and database operations validated | [server/test/blueprints.test.ts](../server/test/blueprints.test.ts), [server/test/models.test.ts](../server/test/models.test.ts) |
-| Known limitations documented | [README.md](../README.md) |
-| AI tool used, with 3–5 activities documented | [AI_LOG.md](AI_LOG.md) |
+| Known limitations documented | [README.md](../README.md#known-limitations) |
+| AI tool used, with 3–5 activities documented | [AI_LOG.md](AI_LOG.md), [README §8–9](../README.md#8-ai-development-experience) |
 | Public GitHub repo with 9-section README | [README.md](../README.md) |

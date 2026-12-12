@@ -1,0 +1,164 @@
+// README screenshots: `npm run build`, then `npx tsx scripts/screenshots.ts`.
+// Starts the real e2e API (real mongod, fake GitHub for "Continue as alice") and `vite preview`,
+// drives the app with Playwright, and writes docs/screenshots/*.png. Nothing is mocked.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { chromium, type Page } from '@playwright/test';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const OUT = path.join(ROOT, 'docs/screenshots');
+const API_PORT = 3160;
+const WEB = 'http://localhost:4173'; // the e2e server's OAuth callback expects this origin
+
+function start(cmd: string, args: string[], cwd: string, env: Record<string, string>, ready: string): Promise<ChildProcess> {
+  const proc = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${cmd} did not start`)), 120_000);
+    const onData = (chunk: Buffer) => {
+      if (chunk.toString().includes(ready)) {
+        clearTimeout(timer);
+        resolve(proc);
+      }
+    };
+    proc.stdout?.on('data', onData);
+    proc.stderr?.on('data', onData);
+    proc.on('exit', (code) => reject(new Error(`${cmd} exited early (${code})`)));
+  });
+}
+
+const run = async (p: Page) => {
+  await p.getByRole('button', { name: /^▶ Run/ }).click();
+  await p.getByRole('table').first().waitFor();
+  await p.waitForTimeout(300);
+};
+
+async function main() {
+  mkdirSync(OUT, { recursive: true });
+  const api = await start('node', ['--import', 'tsx', 'server/test/e2e-server.ts'], ROOT, { E2E_API_PORT: String(API_PORT), E2E_GITHUB_PORT: '3260' }, 'e2e API on');
+  const web = await start('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], path.join(ROOT, 'client'), { API_PROXY_TARGET: `http://localhost:${API_PORT}` }, 'Local:');
+  const browser = await chromium.launch();
+  try {
+    for (const theme of ['dark', 'light'] as const) {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await ctx.addInitScript((t) => localStorage.setItem('repodb:theme:v1', t), theme);
+      const p = await ctx.newPage();
+      const shot = (name: string, fullPage = false) => p.screenshot({ path: path.join(OUT, `${theme}-${name}.png`), fullPage });
+
+      await p.goto(WEB + '/');
+      await p.waitForTimeout(800);
+      await shot('landing');
+      if (theme === 'light') {
+        await ctx.close();
+        continue; // one light shot of the landing and the blueprint is enough to show the theme
+      }
+      await p.goto(WEB + '/how-it-works');
+      await p.waitForTimeout(600);
+      await shot('how-it-works');
+      await p.goto(WEB + '/security');
+      await p.waitForTimeout(600);
+      await shot('security');
+
+      // Playground: a preset, then the EXPLAIN ANALYZE plan, then a Postgres error with its line.
+      await p.goto(WEB + '/new');
+      await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
+      await run(p);
+      await shot('playground');
+      await p.getByLabel('Query SQL').fill('SELECT name\nFROM products\nWHERE price > 10;');
+      await p.getByRole('button', { name: /^▶ Run/ }).click();
+      await p.getByRole('alert').first().waitFor();
+      await p.waitForTimeout(300);
+      await shot('postgres-error');
+      await p.goto(WEB + '/new?preset=index-vs-seq');
+      await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
+      await p.getByRole('button', { name: /^▶ Run/ }).click();
+      await p.getByText(/Execution Time/).first().waitFor({ timeout: 60_000 }); // plans render as text, not a table
+      await p.waitForTimeout(300);
+      await shot('explain-analyze');
+
+      // Save, then the blueprint, its history, a revision compare and the settings tab.
+      await p.goto(WEB + '/new');
+      await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
+      await p.getByRole('button', { name: 'Save & share' }).click();
+      await p.getByRole('dialog').getByLabel('Title').fill('Orders demo');
+      await shot('save-dialog');
+      await p.getByRole('dialog').getByRole('button', { name: 'Save & get link' }).click();
+      await p.waitForURL(/\/b\//);
+      await p.waitForTimeout(500);
+      await shot('created-dialog');
+      await p.getByRole('button', { name: 'Done' }).click();
+      const parentUrl = p.url();
+      await p.getByLabel('Query SQL').fill("-- only red products\nSELECT name FROM products WHERE attrs->>'color' = 'red';");
+      await p.getByLabel('Revision message').fill('Only red products');
+      await p.getByRole('button', { name: 'Save revision' }).click();
+      await p.getByText('Revision 2 of 2').waitFor();
+      await run(p);
+      await shot('blueprint');
+      await p.getByRole('link', { name: /History/ }).click();
+      await p.waitForTimeout(500);
+      await shot('history');
+      await p.getByRole('link', { name: 'Compare with previous' }).click();
+      await p.waitForTimeout(700);
+      await shot('compare');
+      await p.getByRole('link', { name: 'Settings' }).click();
+      await p.waitForTimeout(500);
+      await shot('settings', true);
+
+      // Fork with an edit, propose it back, then review it as the parent's owner (this browser holds both keys).
+      await p.getByRole('link', { name: 'SQL' }).click();
+      await p.getByRole('button', { name: /^Fork/ }).click();
+      await p.getByRole('button', { name: 'Done' }).click();
+      await p.getByLabel('Query SQL').fill("SELECT name FROM products WHERE attrs->>'color' IN ('red', 'blue');");
+      await p.getByLabel('Revision message').fill('Red and blue');
+      await p.getByRole('button', { name: 'Save revision' }).click();
+      await p.getByText('Revision 2 of 2').waitFor();
+      await p.getByRole('button', { name: 'Propose changes to parent' }).click();
+      await p.getByRole('dialog').getByLabel('Title').fill('Include blue products');
+      await p.getByRole('button', { name: 'Submit proposal' }).click();
+      await p.waitForTimeout(800);
+      await p.goto(parentUrl + '/proposals/1');
+      await p.waitForTimeout(1000);
+      await shot('proposal');
+
+      // Sign in (the e2e server's fake GitHub), link the blueprints, then the dashboard.
+      await p.goto(WEB + '/me');
+      await p.getByRole('link', { name: 'Sign in with GitHub' }).first().click();
+      await p.getByRole('link', { name: 'Continue as alice' }).click();
+      await p.getByRole('button', { name: /@alice/ }).first().waitFor();
+      await p.goto(WEB + '/me');
+      await p.getByRole('button', { name: 'Link all to my account' }).click();
+      await p.waitForTimeout(1000);
+      await shot('dashboard');
+
+      // Phone width.
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.goto(WEB + '/');
+      await p.waitForTimeout(600);
+      await shot('landing-phone');
+      await p.goto(WEB + '/new');
+      await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
+      await run(p);
+      await shot('playground-phone');
+      await ctx.close();
+    }
+    // The light blueprint view, from a fresh light context opening the same kind of page.
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(() => localStorage.setItem('repodb:theme:v1', 'light'));
+    const p = await ctx.newPage();
+    await p.goto(WEB + '/new');
+    await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
+    await run(p);
+    await p.screenshot({ path: path.join(OUT, 'light-playground.png') });
+    await ctx.close();
+  } finally {
+    await browser.close();
+    web.kill('SIGTERM');
+    api.kill('SIGTERM'); // graceful: e2e-server stops mongod and removes its data dir
+  }
+  console.log(`Screenshots written to ${path.relative(ROOT, OUT)}/`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
