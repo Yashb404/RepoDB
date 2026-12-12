@@ -3,12 +3,12 @@ import { createMemoryStorage } from '../src/core/ownership';
 import { parseThemeChoice, readThemeChoice, resolveTheme, saveThemeChoice, THEME_KEY } from '../src/core/theme';
 
 describe('theme', () => {
-  it('parseThemeChoice accepts only the three choices', () => {
+  it('parseThemeChoice defaults to light and accepts system, light, or dark', () => {
     expect(parseThemeChoice('light')).toBe('light');
     expect(parseThemeChoice('dark')).toBe('dark');
     expect(parseThemeChoice('system')).toBe('system');
-    expect(parseThemeChoice(null)).toBe('system');
-    expect(parseThemeChoice('purple')).toBe('system');
+    expect(parseThemeChoice(null)).toBe('light');
+    expect(parseThemeChoice('purple')).toBe('light');
   });
 
   it('resolveTheme follows the system only when the choice is system', () => {
@@ -18,8 +18,9 @@ describe('theme', () => {
     expect(resolveTheme('light', false)).toBe('light');
   });
 
-  it('saves and reads back every choice', () => {
+  it('defaults to light when unset and saves/reads back every choice', () => {
     const storage = createMemoryStorage();
+    expect(readThemeChoice(storage)).toBe('light');
     saveThemeChoice('light', storage);
     expect(storage.getItem(THEME_KEY)).toBe('light');
     expect(readThemeChoice(storage)).toBe('light');

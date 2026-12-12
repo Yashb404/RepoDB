@@ -5,7 +5,6 @@
  * the values switch on <html data-theme="dark|light">, which public/theme.js sets before first paint.
  * Neutral greys with one green accent, in the spirit of database consoles such as Supabase.
  */
-:root,
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #121212;
@@ -38,6 +37,7 @@
   --code-active-line: rgb(255 255 255 / 0.035);
 }
 
+:root,
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #f6f6f6;

@@ -4,9 +4,9 @@ import { useTheme } from '../core/hooks';
 import { SegmentedControl } from '../ui';
 
 const OPTIONS: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
-  { value: 'system', label: 'System theme', icon: Monitor },
   { value: 'light', label: 'Light theme', icon: Sun },
   { value: 'dark', label: 'Dark theme', icon: Moon },
+  { value: 'system', label: 'System theme', icon: Monitor },
 ];
 
 /** Full switch (system / light / dark), or one button that cycles them when space is tight. */

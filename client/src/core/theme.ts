@@ -18,7 +18,7 @@ function defaultStorage(): StorageLike | null {
 }
 
 export function parseThemeChoice(raw: string | null): ThemeChoice {
-  return raw === 'light' || raw === 'dark' ? raw : 'system';
+  return raw === 'system' || raw === 'light' || raw === 'dark' ? raw : 'light';
 }
 
 export function resolveTheme(choice: ThemeChoice, systemPrefersLight: boolean): Theme {
@@ -30,7 +30,7 @@ export function readThemeChoice(storage: StorageLike | null = defaultStorage()):
   try {
     return parseThemeChoice(storage?.getItem(THEME_KEY) ?? null);
   } catch {
-    return 'system';
+    return 'light';
   }
 }
 

@@ -41,3 +41,12 @@ test('hovering Open the playground preloads the PGlite wasm asset without loadin
   await page.getByRole('link', { name: 'Open the playground' }).hover();
   await wasmPromise;
 });
+
+test('defaults to light mode on first visit even when the browser prefers dark', async ({ browser }) => {
+  const ctx = await browser.newContext({ colorScheme: 'dark' });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f6f6f6');
+  await ctx.close();
+});
