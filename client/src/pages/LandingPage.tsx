@@ -4,6 +4,7 @@ import { DiffPreview, ForkFlowPreview, PlanPreview, WorkbenchPreview } from '../
 import { Checklist, Section } from '../components/public/Section';
 import { PRESETS } from '../core/presets';
 import { howItWorksPath, playgroundPath, securityPath } from '../core/route';
+import { preloadEngine } from '../core/runner/preload';
 import { buttonClasses } from '../ui';
 
 const LEAVES = [
@@ -31,7 +32,7 @@ export function LandingPage() {
               send back.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link to={playgroundPath()} className={`${buttonClasses('primary')} h-10 px-5 text-sm`}>
+              <Link to={playgroundPath()} onPointerEnter={preloadEngine} onFocus={preloadEngine} className={`${buttonClasses('primary')} h-10 px-5 text-sm`}>
                 Open the playground
               </Link>
               <Link to={howItWorksPath} className={`${buttonClasses('secondary')} h-10 px-5 text-sm`}>
@@ -105,6 +106,8 @@ export function LandingPage() {
               <li key={preset.id}>
                 <Link
                   to={playgroundPath(preset.id)}
+                  onPointerEnter={preloadEngine}
+                  onFocus={preloadEngine}
                   className="group flex h-full flex-col rounded-xl border border-border bg-surface p-5 transition-[transform,border-color] hover:-translate-y-0.5 hover:border-brand/50"
                 >
                   <span className="text-sm font-semibold text-fg">{preset.title}</span>
@@ -125,7 +128,7 @@ export function LandingPage() {
           <p className="mx-auto mt-4 max-w-xl text-[15px] text-fg-muted">
             Open the playground, paste the schema and the rows, and send a link instead of a wall of text.
           </p>
-          <Link to={playgroundPath()} className={`${buttonClasses('primary')} mt-8 h-10 px-5 text-sm`}>
+          <Link to={playgroundPath()} onPointerEnter={preloadEngine} onFocus={preloadEngine} className={`${buttonClasses('primary')} mt-8 h-10 px-5 text-sm`}>
             Start a blueprint
           </Link>
         </div>

@@ -9,7 +9,9 @@ import { useAuth, useBlueprint, useOutgoingProposals, useProposals, useRevisions
 import { pickInput } from '../../core/input';
 import { blueprintPath, navigate, playgroundPath, type BlueprintTab } from '../../core/route';
 import type { EngineApi } from '../../core/runner/useEngine';
-import { Button, EmptyState, Tabs } from '../../ui';
+import { downloadSqlFile } from '../../core/sqlFile';
+import { toast } from '../../core/toast';
+import { Button, EmptyState, Skeleton, SkeletonRegion, Tabs, WorkspaceSkeleton } from '../../ui';
 import { NotFound } from '../NotFound';
 import { BlueprintHeader } from './BlueprintHeader';
 import { CodeTab } from './CodeTab';
@@ -50,7 +52,22 @@ export function BlueprintPage({ slug, tab, rev, base, head, proposalNumber, engi
 
   if (load.state === 'missing') return <NotFound />;
   if (load.state === 'failed') return <ErrorBanner error={load.error} />;
-  if (load.state === 'loading' || !blueprint || !parentHead) return <p className="py-6 text-[13px] text-fg-muted">Loading blueprint…</p>;
+  if (load.state === 'loading' || !blueprint || !parentHead) {
+    return (
+      <SkeletonRegion label="Loading blueprint" className="flex flex-1 flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-8 w-64" />
+            <Skeleton className="h-5 w-72" />
+          </div>
+          <Skeleton className="h-9 w-56" />
+        </div>
+        <Skeleton className="h-10 w-80" />
+        <WorkspaceSkeleton />
+      </SkeletonRegion>
+    );
+  }
 
   const fork = async () => {
     const created = await actions.fork(forkExpiry);
@@ -63,6 +80,7 @@ export function BlueprintPage({ slug, tab, rev, base, head, proposalNumber, engi
     const saved = await actions.saveRevision(message);
     if (!saved) return;
     onFlash(null);
+    toast(`Revision ${saved.rev} saved`, { tone: 'ok' });
     navigate(blueprintPath(slug, saved.rev));
   };
 
@@ -117,6 +135,7 @@ export function BlueprintPage({ slug, tab, rev, base, head, proposalNumber, engi
         onFork={() => void fork()}
         onPropose={() => setProposeOpen(true)}
         onLocalLink={() => setLocalLinkOpen(true)}
+        onDownloadSql={() => downloadSqlFile(input, blueprint.title)}
       />
 
       <Tabs items={tabs} />
@@ -182,7 +201,10 @@ export function BlueprintPage({ slug, tab, rev, base, head, proposalNumber, engi
         onClose={() => setProposeOpen(false)}
         onSubmit={async (proposal) => {
           const ok = Boolean(await outgoing.propose(proposal));
-          if (ok) setProposeOpen(false);
+          if (ok) {
+            setProposeOpen(false);
+            toast('Proposal submitted', { tone: 'ok' });
+          }
           return ok;
         }}
       />

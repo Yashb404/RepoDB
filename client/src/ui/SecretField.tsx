@@ -5,19 +5,19 @@ export function SecretField({
   value,
   label,
   defaultRevealed = false,
+  onCopy,
 }: {
   value: string;
   label: string;
   defaultRevealed?: boolean;
+  onCopy?: () => void;
 }) {
   const [revealed, setRevealed] = useState(defaultRevealed);
-  const [copied, setCopied] = useState(false);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      onCopy?.();
     } catch {
       // ignore
     }
@@ -34,7 +34,7 @@ export function SecretField({
           {revealed ? 'Hide' : 'Reveal'}
         </Button>
         <Button size="sm" variant="secondary" onClick={copy}>
-          {copied ? 'Copied' : 'Copy'}
+          Copy
         </Button>
       </div>
     </div>

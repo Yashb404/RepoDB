@@ -8,7 +8,8 @@ import type { ApiError } from '../../core/errors';
 import { useProposal } from '../../core/hooks';
 import { blueprintPath, navigate } from '../../core/route';
 import type { RunInput } from '../../core/runner/types';
-import { Badge, Button, Dialog, EmptyState, RelativeTime } from '../../ui';
+import { Badge, Button, Dialog, EmptyState, RelativeTime, Skeleton, SkeletonRegion } from '../../ui';
+import { toast } from '../../core/toast';
 import { PROPOSAL_TONE } from './proposalTone';
 
 const STATUS_ICON = { open: GitPullRequest, accepted: GitMerge, declined: GitPullRequestClosed } as const;
@@ -20,7 +21,15 @@ type ListProps = { slug: string; proposals: ProposalSummary[] | null; error: Api
 export function ProposalList({ slug, proposals, error }: ListProps) {
   const [filter, setFilter] = useState<'open' | 'closed'>('open');
   if (error) return <ErrorBanner error={error} />;
-  if (!proposals) return <p className="py-6 text-[13px] text-fg-muted">Loading proposals…</p>;
+  if (!proposals) {
+    return (
+      <SkeletonRegion label="Loading proposals" className="space-y-3 rounded-lg border border-border bg-surface p-4">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-12 w-full" />
+        ))}
+      </SkeletonRegion>
+    );
+  }
   if (proposals.length === 0) {
     return <EmptyState title="No proposals yet" description="When someone forks this blueprint and proposes changes, their proposals appear here." />;
   }
@@ -89,7 +98,13 @@ export function ProposalDetailView({ blueprint, proposalNumber, parentHead, isOw
     const res = await proposal.accept();
     if (!res) return;
     setConfirmOpen(false);
+    toast(`Proposal #${res.number} accepted`, { tone: 'ok' });
     navigate(blueprintPath(blueprint.slug, res.rev));
+  };
+
+  const decline = async () => {
+    const ok = await proposal.decline();
+    if (ok) toast('Proposal declined', { tone: 'info' });
   };
 
   return (
@@ -100,7 +115,11 @@ export function ProposalDetailView({ blueprint, proposalNumber, parentHead, isOw
       </Link>
       {proposal.error && <ErrorBanner error={proposal.error} />}
       {!detail ? (
-        <p className="py-6 text-[13px] text-fg-muted">Loading proposal…</p>
+        <SkeletonRegion label="Loading proposal" className="space-y-4">
+          <Skeleton className="h-8 w-72" />
+          <Skeleton className="h-20 w-full rounded-lg" />
+          <Skeleton className="h-48 w-full rounded-lg" />
+        </SkeletonRegion>
       ) : (
         <>
           <div className="space-y-2 border-b border-border pb-4">
@@ -144,7 +163,7 @@ export function ProposalDetailView({ blueprint, proposalNumber, parentHead, isOw
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="secondary" disabled={proposal.busy !== null} onClick={() => void proposal.decline()}>
+                <Button variant="secondary" disabled={proposal.busy !== null} onClick={() => void decline()}>
                   {proposal.busy === 'decline' ? 'Declining…' : 'Decline'}
                 </Button>
                 <Button variant="primary" disabled={proposal.busy !== null} onClick={() => setConfirmOpen(true)}>

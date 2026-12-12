@@ -5,7 +5,7 @@ import { Link } from '../components/Link';
 import { signInHref } from '../core/auth';
 import { useAccount } from '../core/hooks';
 import { accountPath, dashboardPath, landingPath, navigate } from '../core/route';
-import { Avatar, Button, ConfirmDangerDialog, GitHubMark } from '../ui';
+import { Avatar, Button, ConfirmDangerDialog, GitHubMark, Skeleton, SkeletonRegion } from '../ui';
 import { NotFound } from './NotFound';
 
 export function AccountPage() {
@@ -16,7 +16,21 @@ export function AccountPage() {
     if (!loading && !user && enabled) window.location.href = signInHref(accountPath);
   }, [loading, user, enabled]);
 
-  if (loading) return <p className="py-6 text-[13px] text-fg-muted">Loading account…</p>;
+  if (loading) {
+    return (
+      <SkeletonRegion label="Loading account" className="max-w-3xl space-y-6">
+        <Skeleton className="h-8 w-32" />
+        <div className="flex items-center gap-5 rounded-xl border border-border bg-surface p-5">
+          <Skeleton className="size-12 rounded-full" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3.5 w-24" />
+          </div>
+        </div>
+        <Skeleton className="h-28 w-full rounded-xl" />
+      </SkeletonRegion>
+    );
+  }
   if (!enabled) return <NotFound />;
   if (!user) return <p className="py-6 text-[13px] text-fg-muted">Redirecting to sign-in…</p>;
 

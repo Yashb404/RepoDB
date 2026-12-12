@@ -28,3 +28,16 @@ test('the top nav moves between the public pages and marks the current one', asy
   await page.getByRole('link', { name: 'RepoDB', exact: true }).first().click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test('hovering Open the playground preloads the PGlite wasm asset without loading on initial paint', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (req) => requests.push(req.url()));
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Real Postgres in your browser/ })).toBeVisible();
+  expect(requests.some((u) => u.includes('.wasm'))).toBe(false);
+
+  const wasmPromise = page.waitForRequest((req) => req.url().includes('.wasm'));
+  await page.getByRole('link', { name: 'Open the playground' }).hover();
+  await wasmPromise;
+});

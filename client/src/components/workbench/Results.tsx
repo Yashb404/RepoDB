@@ -1,8 +1,12 @@
-import type { ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { toCsv, toMarkdown } from '../../core/export';
 import type { RunResult } from '../../core/runner/engine';
 import { MAX_RESULT_SETS, MAX_ROWS } from '../../core/runner/format';
 import type { ResultSet, RunError } from '../../core/runner/types';
 import type { RunState } from '../../core/runner/useEngine';
+import { toast } from '../../core/toast';
+import { Menu, menuItemClasses } from '../../ui';
 import { RUN_KEY } from './RunControls';
 
 /** Everything the last run produced: a hint, "running", the Postgres error, or every result set in order. */
@@ -72,15 +76,98 @@ function ErrorReport({ error }: { error: RunError }) {
 
 function ResultBlock({ index, set }: { index: number; set: ResultSet }) {
   const isPlan = set.columns.length === 1 && set.columns[0] === 'QUERY PLAN';
+  const [csvNote, setCsvNote] = useState<string | null>(null);
+  const capped = set.totalRows > set.rows.length;
+
+  const copyText = async (text: string, label: string, isCsv: boolean) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(`Copied as ${label}`, { tone: 'ok' });
+      if (isCsv && capped) {
+        setCsvNote(`Exported ${set.rows.length.toLocaleString()} of ${set.totalRows.toLocaleString()} rows`);
+      }
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const downloadCsv = () => {
+    const blob = new Blob([toCsv(set)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `result-${index + 1}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    if (capped) {
+      setCsvNote(`Exported ${set.rows.length.toLocaleString()} of ${set.totalRows.toLocaleString()} rows`);
+    }
+  };
+
   return (
     <div>
-      <p className="sticky left-0 flex flex-wrap items-center gap-x-2.5 px-4 pt-3 pb-2 text-xs">
-        <span className="font-medium text-fg">Statement {index + 1}</span>
-        {set.command && (
-          <span className="rounded border border-border bg-surface-2 px-1.5 py-px font-code text-[11px] text-fg-muted">{set.command}</span>
+      <div className="sticky left-0 flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-2 text-xs">
+        <p className="flex flex-wrap items-center gap-x-2.5">
+          <span className="font-medium text-fg">Statement {index + 1}</span>
+          {set.command && (
+            <span className="rounded border border-border bg-surface-2 px-1.5 py-px font-code text-[11px] text-fg-muted">{set.command}</span>
+          )}
+          <span className="text-fg-subtle">{describeCount(set)}</span>
+        </p>
+        {set.columns.length > 0 && (
+          <div className="flex items-center gap-2">
+            {csvNote && <span className="text-[11px] text-warn">{csvNote}</span>}
+            <Menu
+              trigger={
+                <>
+                  <span>Export</span>
+                  <ChevronDown size={12} aria-hidden="true" />
+                </>
+              }
+              triggerAriaLabel={`Export statement ${index + 1}`}
+              triggerClassName="flex h-6 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-2 px-2 text-[11px] text-fg-muted hover:text-fg"
+            >
+              {(close) => (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={menuItemClasses}
+                    onClick={() => {
+                      void copyText(toMarkdown(set), 'Markdown', false);
+                      close();
+                    }}
+                  >
+                    Copy as Markdown
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={menuItemClasses}
+                    onClick={() => {
+                      void copyText(toCsv(set), 'CSV', true);
+                      close();
+                    }}
+                  >
+                    Copy as CSV
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={menuItemClasses}
+                    onClick={() => {
+                      downloadCsv();
+                      close();
+                    }}
+                  >
+                    Download CSV
+                  </button>
+                </>
+              )}
+            </Menu>
+          </div>
         )}
-        <span className="text-fg-subtle">{describeCount(set)}</span>
-      </p>
+      </div>
       {isPlan ? <Plan set={set} /> : set.columns.length > 0 && <Table set={set} />}
       {set.totalRows > MAX_ROWS && (
         <p className="px-4 py-2 text-xs text-warn">

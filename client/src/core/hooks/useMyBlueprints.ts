@@ -1,9 +1,10 @@
 import type { MyBlueprint } from '@repodb/contract';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { linkAll as linkAllAction } from '../actions';
+import { deleteBlueprint, linkAll as linkAllAction } from '../actions';
 import { api, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { listOwned } from '../ownership';
+import { toast } from '../toast';
 
 export function useMyBlueprints() {
   const { enabled, loading: authLoading, user } = useAuth();
@@ -12,6 +13,7 @@ export function useMyBlueprints() {
   const [localEntries, setLocalEntries] = useState(() => listOwned());
   const [claimStatus, setClaimStatus] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const reload = useCallback(async () => {
     if (!user) return;
@@ -49,6 +51,11 @@ export function useMyBlueprints() {
     return localEntries.filter((e) => !serverSlugs.has(e.slug));
   }, [user, serverList, localEntries]);
 
+  const openProposalTotal = useMemo(
+    () => (serverList ? serverList.reduce((n, b) => n + b.openProposals, 0) : 0),
+    [serverList],
+  );
+
   const linkAll = async () => {
     setClaiming(true);
     setClaimStatus(null);
@@ -56,8 +63,41 @@ export function useMyBlueprints() {
     setLocalEntries(listOwned());
     await reload();
     setClaimStatus(`Linked ${linked}, skipped ${skipped}`);
+    toast(linked > 0 ? `Linked ${linked} blueprint${linked === 1 ? '' : 's'}` : 'Nothing to link', { tone: 'ok' });
     setClaiming(false);
   };
 
-  return { enabled, authLoading, user, serverList, localEntries, unlinked, error, claimStatus, claiming, linkAll, reload };
+  const remove = async (slug: string): Promise<boolean> => {
+    setDeleting(true);
+    try {
+      await deleteBlueprint({ api }, slug, true);
+      setServerList((prev) => (prev ? prev.filter((b) => b.slug !== slug) : prev));
+      setLocalEntries(listOwned());
+      await reload();
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(err instanceof ApiError ? err : new ApiError('INTERNAL', 0, String(err)));
+      return false;
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return {
+    enabled,
+    authLoading,
+    user,
+    serverList,
+    localEntries,
+    unlinked,
+    openProposalTotal,
+    error,
+    claimStatus,
+    claiming,
+    deleting,
+    linkAll,
+    remove,
+    reload,
+  };
 }

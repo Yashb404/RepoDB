@@ -38,6 +38,9 @@ Collaboration is **asynchronous**: share, fork, propose, review. There is no rea
 
 **Run**
 - [x] Schema + seed + query in a fresh Postgres per run, with every result set, timing per file, or the exact Postgres error with its line and SQLSTATE
+- [x] Schema browser (`Tables` in the workbench): inspects tables, columns, primary keys, nullability, and indexes in the `public` schema right after `seed`
+- [x] Export results as RFC 4180 CSV (copy/download) or GitHub Markdown tables; restore any of the last 10 runs from in-memory **Run history**
+- [x] Format active PostgreSQL SQL file (`Format` or `Shift+Alt+F`), download/import multi-section `.sql` files, and copy an **Open in RepoDB** badge snippet in Settings
 - [x] Stop a runaway query: the Web Worker hosting Postgres is terminated
 - [x] Three examples: JSONB filtering, window-function ranking, index vs sequential scan with `EXPLAIN ANALYZE`
 - [x] Secret scanner: blocks AWS keys, private keys and credentialed connection strings before upload (server enforces it too), and warns on token-like strings
@@ -53,12 +56,13 @@ Collaboration is **asynchronous**: share, fork, propose, review. There is no rea
 
 **Accounts (optional)**
 - [x] GitHub sign-in (OAuth with PKCE and `state`, zero scopes)
-- [x] Dashboard of your blueprints on any device; link blueprints saved anonymously in this browser
+- [x] Dashboard of your blueprints on any device: open-proposals inbox (`Needs your review`), last-updated sort, quick row actions (open, copy link, history, delete), per-browser pins, getting-started checklist, and one-click claiming of anonymous browser saves
 - [x] Regenerate an owner key, optional attribution, 90-day links, account deletion
 
 **Interface**
-- [x] Light and dark themes (or follow the system), keyboard shortcut to run (Ctrl/⌘ + Enter), resizable results, phone layouts
-- [x] Separate public pages (home, how it works, security) that never load Postgres
+- [x] Light and dark themes (or follow the system), WCAG 2.1 AA contrast and keyboard focus management across all pages
+- [x] Unified toast confirmations, `aria-busy` skeleton loaders, intent-based Postgres preload on playground hover/focus, and a keyboard shortcuts dialog (`?`, `Alt+1/2/3`, `Shift+Alt+F`, Ctrl/⌘ + Enter)
+- [x] Separate public pages (home, how it works, security) that never load Postgres on initial paint
 
 ## 3. Technologies
 
@@ -68,6 +72,7 @@ Collaboration is **asynchronous**: share, fork, propose, review. There is no rea
 | React + Vite | Standard SPA tooling, fast dev server, native Web Worker and WASM support |
 | Tailwind CSS v4 | A consistent, polished UI quickly, without a component library |
 | CodeMirror 6 | Real SQL editor (highlighting, keyboard handling) that is small enough to ship |
+| `sql-formatter` | Formatting SQL with the PostgreSQL dialect (lazy-loaded on demand) |
 | PGlite | Real Postgres in WASM, in the browser and in Node, so the same engine runs in the UI and in tests |
 | `diff` | Line diffs for revision comparison and proposals |
 | Express 5 | Minimal HTTP layer; async errors reach the error handler without wrappers |
@@ -77,7 +82,7 @@ Collaboration is **asynchronous**: share, fork, propose, review. There is no rea
 | helmet | Secure HTTP headers with sensible defaults |
 | Own rate-limit middleware (~40 lines) | Per-IP limits counted in MongoDB, so every serverless instance shares one count; no extra dependency |
 | pino | Structured logs with field redaction for tokens and SQL |
-| Vitest, Supertest, mongodb-memory-server, Playwright, fast-check | Unit, HTTP, real-DB integration, browser E2E, property-based tests |
+| Vitest, Supertest, mongodb-memory-server, Playwright, `@axe-core/playwright`, fast-check | Unit, HTTP, real-DB integration, browser E2E, WCAG 2.1 AA accessibility checks, property-based tests |
 | Vercel + MongoDB Atlas | Hosting: static SPA + Express as a serverless function, same origin |
 
 
@@ -402,7 +407,7 @@ No mocks of the database or of Postgres: integration tests use a real `mongod` (
 | Concurrency | 20 parallel revision saves → revs 1..20, no gaps, no 500s; forced slug collision → retry succeeds | same |
 | Security | NoSQL injection payloads, 413, 429, no list endpoint, no tokens or secrets in responses or logs | same |
 | Golden | Preset blueprints executed in Node PGlite with exact expected output; covers every Postgres feature this README claims | Vitest, PGlite |
-| E2E smoke | Run a preset → save → open in a second browser context → fork → delete → 404; CSP blocks outbound fetch in the production build | Playwright |
+| E2E smoke & A11y | Run a preset → save → open in a second browser context → fork → delete → 404; CSP blocks outbound fetch; WCAG 2.1 AA across all routes in both themes | Playwright, `@axe-core/playwright` |
 
 See the [traceability matrix](docs/TRACEABILITY.md) (verified automatically by `npm test`) and the [mutation-check table](docs/DESIGN.md#mutation-checks-deliberate-breaks--the-test-that-must-fail).
 
@@ -417,10 +422,11 @@ Measured on 2026-12-12: AMD Ryzen 7 6800H (16 cores), 14.9 GiB RAM, Node 26.15, 
 
 | What | Result | Reproduce |
 |---|---|---|
-| Home page: navigation → hero visible (localhost) | 92.9 ms (102.8 ms); 416 KB transferred; 0 Postgres requests | `npx tsx scripts/bench/browser-cold-start.ts` (after `npm run build`) |
-| Playground: navigation → Postgres ready | 1,855 ms (1,859 ms) | same |
-| Playground: navigation → first result | 1,912 ms (1,915 ms) | same |
-| Same, throttled to 9 Mbit/s with 40 ms latency | 6,611 ms (6,615 ms); 16.7 MB transferred on a cold load | same |
+| Home page: navigation → hero visible (localhost) | 99.0 ms (103.3 ms); 433.6 KB transferred; 0 Postgres requests | `npx tsx scripts/bench/browser-cold-start.ts` (after `npm run build`) |
+| Landing → click Open playground → first result (localhost) | 2,245 ms (2,249 ms) direct click vs 1,877 ms (1,879 ms) after 300 ms hover preload | same |
+| Playground: navigation → Postgres ready | 1,860 ms (1,904 ms) | same |
+| Playground: navigation → first result | 1,944 ms (1,971 ms) | same |
+| Same, throttled to 9 Mbit/s with 40 ms latency | 7,114 ms (7,121 ms); 16.7 MB transferred on a cold load | same |
 | `PGlite.create()` in Node | 724 ms (766 ms) | `npx tsx scripts/bench/node-pglite.ts` |
 | Examples in Node PGlite (JSONB / window ranking / index vs seq) | 4.7 / 3.7 / 175.5 ms | same |
 | `docker run postgres:17` → first `select 1` (image already pulled) | 4,730 ms (4,864 ms) | `bash scripts/bench/docker-postgres.sh` |
@@ -445,6 +451,8 @@ The first visit downloads about 16.7 MB (mostly the Postgres WebAssembly binary)
 - **Signing out on one device does not end other sessions**; only deleting the account (`DELETE /api/me`) ends all sessions.
 - **An owner key shown once cannot be recovered**, only regenerated from Settings (which immediately invalidates the previous key).
 - **Long local-only links (> 8,000 characters)** may be truncated by chat apps or older proxies; the UI warns when a generated link exceeds 8,000 characters and suggests saving to the server instead.
+- **Run history is per tab and in memory** (up to 10 runs); refreshing the tab clears it so SQL never lingers in storage.
+- **The schema browser lists the `public` schema only** (base tables, columns, keys, and indexes captured after `seed`).
 
 - **The first playground visit downloads about 16.7 MB.** The home and info pages load none of it.
 

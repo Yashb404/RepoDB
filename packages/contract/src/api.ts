@@ -99,8 +99,10 @@ export interface MyBlueprint {
   forkCount: number;
   forkedFrom: ForkedFrom | null;
   showAuthor: boolean;
+  openProposals: number;
   expiresAt: string;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface CreateBlueprintRequest {

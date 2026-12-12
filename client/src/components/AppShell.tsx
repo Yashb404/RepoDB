@@ -1,5 +1,5 @@
-import { LayoutDashboard, Menu as MenuIcon, PanelLeft, Plus, SquareTerminal, UserRound, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Keyboard, LayoutDashboard, Menu as MenuIcon, PanelLeft, Plus, SquareTerminal, UserRound, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../core/auth';
 import { usePersistentFlag } from '../core/hooks';
 import { accountPath, dashboardPath, playgroundPath, type Route } from '../core/route';
@@ -43,22 +43,49 @@ export function AppShell({
   returnTo,
   topRight,
   wide,
+  onOpenShortcuts,
   children,
 }: {
   route: Route;
   returnTo: string;
   topRight?: ReactNode;
   wide: boolean;
+  onOpenShortcuts?: () => void;
   children: ReactNode;
 }) {
   const [collapsed, setCollapsed] = usePersistentFlag('repodb:sidebar-collapsed:v1', false);
   // The drawer belongs to the route it was opened on, so any navigation closes it.
   const [drawerRoute, setDrawerRoute] = useState<Route | null>(null);
   const drawerOpen = drawerRoute === route;
-  const setDrawerOpen = (open: boolean) => setDrawerRoute(open ? route : null);
+  const openDrawerRef = useRef<HTMLButtonElement>(null);
+  const closeDrawerRef = useRef<HTMLButtonElement>(null);
+  const drawerPanelRef = useRef<HTMLElement>(null);
+  const setDrawerOpen = (open: boolean) => {
+    setDrawerRoute(open ? route : null);
+    if (!open) requestAnimationFrame(() => openDrawerRef.current?.focus());
+  };
   useEffect(() => {
     if (!drawerOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setDrawerRoute(null);
+    closeDrawerRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDrawerRoute(null);
+        requestAnimationFrame(() => openDrawerRef.current?.focus());
+        return;
+      }
+      if (e.key !== 'Tab' || !drawerPanelRef.current) return;
+      const focusable = drawerPanelRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [drawerOpen]);
@@ -68,14 +95,15 @@ export function AppShell({
       <aside
         className={`sticky top-0 hidden h-dvh shrink-0 border-r border-border bg-sidebar transition-[width] duration-200 lg:block ${collapsed ? 'w-14' : 'w-60'}`}
       >
-        <Sidebar route={route} returnTo={returnTo} collapsed={collapsed} />
+        <Sidebar route={route} returnTo={returnTo} collapsed={collapsed} onOpenShortcuts={onOpenShortcuts} />
       </aside>
 
       {drawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/60" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
-          <aside className="absolute inset-y-0 left-0 w-64 border-r border-border bg-sidebar shadow-card">
+          <aside ref={drawerPanelRef} role="dialog" aria-modal="true" aria-label="Navigation menu" className="absolute inset-y-0 left-0 w-64 border-r border-border bg-sidebar shadow-card">
             <button
+              ref={closeDrawerRef}
               type="button"
               onClick={() => setDrawerOpen(false)}
               aria-label="Close navigation"
@@ -83,7 +111,7 @@ export function AppShell({
             >
               <X size={16} aria-hidden="true" />
             </button>
-            <Sidebar route={route} returnTo={returnTo} collapsed={false} />
+            <Sidebar route={route} returnTo={returnTo} collapsed={false} onOpenShortcuts={onOpenShortcuts} />
           </aside>
         </div>
       )}
@@ -91,6 +119,7 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-bg/85 px-3 backdrop-blur lg:px-4">
           <button
+            ref={openDrawerRef}
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open navigation"
@@ -129,7 +158,17 @@ export function AppShell({
   );
 }
 
-function Sidebar({ route, returnTo, collapsed }: { route: Route; returnTo: string; collapsed: boolean }) {
+function Sidebar({
+  route,
+  returnTo,
+  collapsed,
+  onOpenShortcuts,
+}: {
+  route: Route;
+  returnTo: string;
+  collapsed: boolean;
+  onOpenShortcuts?: () => void;
+}) {
   const { enabled, user } = useAuth();
   const items = user ? [...NAV, ACCOUNT_NAV] : NAV;
 
@@ -161,6 +200,17 @@ function Sidebar({ route, returnTo, collapsed }: { route: Route; returnTo: strin
       </nav>
 
       <div className="mt-auto flex flex-col gap-2 border-t border-border pt-2">
+        {onOpenShortcuts && (
+          <button
+            type="button"
+            title={collapsed ? 'Keyboard shortcuts' : undefined}
+            onClick={onOpenShortcuts}
+            className={`flex h-8 cursor-pointer items-center gap-2.5 rounded-md text-[13px] text-fg-muted hover:bg-surface-2 hover:text-fg ${collapsed ? 'justify-center' : 'px-2.5'}`}
+          >
+            <Keyboard size={15} aria-hidden="true" />
+            <span className={collapsed ? 'sr-only' : ''}>Keyboard shortcuts</span>
+          </button>
+        )}
         <a
           href="https://github.com/Yashb404/RepoDB"
           title={collapsed ? 'Source on GitHub' : undefined}

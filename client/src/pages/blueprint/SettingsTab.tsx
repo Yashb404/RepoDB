@@ -1,7 +1,9 @@
 import type { BlueprintView } from '@repodb/contract';
 import { useState, type ReactNode } from 'react';
+import { badgeMarkdown } from '../../core/badge';
 import type { BlueprintBusy } from '../../core/hooks';
 import { blueprintPath } from '../../core/route';
+import { toast } from '../../core/toast';
 import { Button, ConfirmDangerDialog, CopyField, Dialog, SecretField } from '../../ui';
 
 type Props = {
@@ -22,11 +24,32 @@ export function SettingsTab(props: Props) {
   const { blueprint: bp, busy } = props;
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
+  const [pinRev, setPinRev] = useState(false);
 
   return (
     <section aria-label="Settings" className="max-w-3xl space-y-5">
       <Section title="Sharing" description="Anyone with this link can view, run and fork. There is no public listing or search.">
-        <CopyField value={`${window.location.origin}${blueprintPath(bp.slug)}`} label="Share link" />
+        <CopyField
+          value={`${window.location.origin}${blueprintPath(bp.slug)}`}
+          label="Share link"
+          onCopy={() => toast('Link copied', { tone: 'ok' })}
+        />
+        <div className="space-y-2 border-t border-border/60 pt-3">
+          <CopyField
+            value={badgeMarkdown(window.location.origin, bp.slug, pinRev ? bp.rev : null)}
+            label="Open in RepoDB badge"
+            onCopy={() => toast('Badge copied', { tone: 'ok' })}
+          />
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-fg-muted">
+            <input
+              type="checkbox"
+              checked={pinRev}
+              onChange={(e) => setPinRev(e.target.checked)}
+              className="size-3.5 accent-brand"
+            />
+            Link to this revision (?rev={bp.rev})
+          </label>
+        </div>
       </Section>
 
       <Section title="Ownership" description="Who can save revisions, accept proposals and delete this blueprint.">
@@ -44,7 +67,13 @@ export function SettingsTab(props: Props) {
             variant="secondary"
             size="sm"
             disabled={busy !== null}
-            onClick={() => void props.onRegenerateKey().then((key) => key && setNewKey(key))}
+            onClick={() =>
+              void props.onRegenerateKey().then((key) => {
+                if (!key) return;
+                setNewKey(key);
+                toast('Owner key regenerated', { tone: 'ok' });
+              })
+            }
           >
             Regenerate owner key
           </Button>
@@ -100,7 +129,7 @@ export function SettingsTab(props: Props) {
       <Dialog open={newKey !== null} onClose={() => setNewKey(null)} title="New owner key">
         <div className="space-y-3">
           <p className="text-[13px] text-fg-muted">Your previous owner key stopped working immediately. Save this new key; it is shown once.</p>
-          {newKey && <SecretField value={newKey} label="New owner key" defaultRevealed />}
+          {newKey && <SecretField value={newKey} label="New owner key" defaultRevealed onCopy={() => toast('Owner key copied', { tone: 'ok' })} />}
           <div className="flex justify-end">
             <Button variant="primary" onClick={() => setNewKey(null)}>
               Done

@@ -8,19 +8,21 @@ import { editorTheme } from '../editorTheme';
 type Props = {
   value: string;
   label: string; // accessible name for the editing area
+  readOnly?: boolean;
   onChange: (value: string) => void;
   onRun: () => void;
+  onFormat?: () => void;
 };
 
 // A CodeMirror 6 editor mounted into a div. CodeMirror owns its DOM; React only
 // pushes in new text when it changes from outside (e.g. loading a preset).
-export function SqlEditor({ value, label, onChange, onRun }: Props) {
+export function SqlEditor({ value, label, readOnly = false, onChange, onRun, onFormat }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   // Latest callbacks, read by the editor's listeners without re-creating the editor.
-  const callbacks = useRef({ onChange, onRun });
+  const callbacks = useRef({ onChange, onRun, onFormat });
   useEffect(() => {
-    callbacks.current = { onChange, onRun };
+    callbacks.current = { onChange, onRun, onFormat };
   });
 
   useEffect(() => {
@@ -33,7 +35,20 @@ export function SqlEditor({ value, label, onChange, onRun }: Props) {
           basicSetup,
           sql({ dialect: PostgreSQL }),
           editorTheme,
-          Prec.highest(keymap.of([{ key: 'Mod-Enter', run: () => (callbacks.current.onRun(), true) }])),
+          ...(readOnly ? [EditorState.readOnly.of(true)] : []),
+          Prec.highest(
+            keymap.of([
+              { key: 'Mod-Enter', run: () => (callbacks.current.onRun(), true) },
+              {
+                key: 'Shift-Alt-f',
+                run: () => {
+                  if (!callbacks.current.onFormat) return false;
+                  callbacks.current.onFormat();
+                  return true;
+                },
+              },
+            ]),
+          ),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) callbacks.current.onChange(update.state.doc.toString());
           }),

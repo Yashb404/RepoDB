@@ -3,6 +3,7 @@ import { ApiError } from '../core/errors';
 import { encodeLocalLink } from '../core/localLink';
 import { localPath } from '../core/route';
 import type { RunInput } from '../core/runner/types';
+import { toast } from '../core/toast';
 import { Button, CopyField, Dialog } from '../ui';
 import { ErrorBanner } from './ErrorBanner';
 
@@ -57,7 +58,7 @@ export function LocalLinkDialog({ open, onClose, input, title }: Props) {
 
         {url && (
           <>
-            <CopyField label="Local-only URL" value={url} />
+            <CopyField label="Local-only URL" value={url} onCopy={() => toast('Link copied', { tone: 'ok' })} />
             {url.length > 8000 && (
               <p className="rounded-sm border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
                 This link is long; some chat apps cut long links. Consider saving to the server instead.

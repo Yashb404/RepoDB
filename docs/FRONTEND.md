@@ -44,10 +44,13 @@ All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`
 - `useProposals(slug, isOwner, ownedByYou)` — Loads incoming proposals for a blueprint owner (`{ proposals, openCount, error, reload }`).
 - `useProposal(slug, proposalNumber, isOwner, ownedByYou, parentHead)` — Loads proposal detail, computes `diffInputs(parentHead, detail)`, and exposes `accept()` / `decline()`.
 - `useOutgoingProposals(forkSlug, parentSlug, isForkOwner, forkOwnedByYou)` — Loads proposals sent from a fork to its parent and exposes `propose()`.
-- `useMyBlueprints()` — Returns `{ enabled, authLoading, user, serverList, localEntries, unlinked, error, claimStatus, claiming, linkAll, reload }`.
+- `useMyBlueprints()` — Returns `{ enabled, authLoading, user, serverList, localEntries, unlinked, openProposalTotal, error, claimStatus, claiming, deleting, linkAll, remove, reload }`. Each `MyBlueprint` includes `openProposals` and `updatedAt` (latest revision `createdAt`).
+- `usePins()` — Persists per-browser pinned slugs under `repodb:pins:v1` (`{ pinned, toggle }`).
+- `useOnboarding({ serverList, localEntries })` — Computes the first-visit checklist (`Run an example`, `Save a blueprint`, `Fork something`, `Sign in with GitHub`) from `repodb:has-run:v1` and owned/forked/auth state (`{ visible, steps, doneCount, totalCount, dismiss }`).
 - `usePlaygroundSave()` — Returns `{ saving, error, clearError, save }` for creating a new blueprint from `/new`.
 - `useAccount()` — Returns `{ enabled, loading, user, count, busy, error, signOut, deleteAccount, refreshAuth }`.
-- `useEngine()` (`core/runner/useEngine.ts`) — Manages the PGlite Web Worker lifecycle, spare worker warm-up, `run`, and `stop`.
+- `useEngine()` (`core/runner/useEngine.ts`) — Manages the PGlite Web Worker lifecycle, spare worker warm-up, `run` (including pre-query `Catalog`), `history` (`useRunHistory`), and `stop`.
+- `useRunHistory()` (`core/hooks/useRunHistory.ts`) — Keeps up to 10 recent runs in memory (`MAX_RUN_HISTORY`) with status, row count, and timing.
 
 ### Plain async actions (`client/src/core/actions/`)
 Every action takes `ctx: { api: ApiClient, storage?: StorageLike }` plus arguments, has no React dependency, and returns data or throws `ApiError`:
@@ -61,6 +64,15 @@ Every action takes `ctx: { api: ApiClient, storage?: StorageLike }` plus argumen
 - `setAttribution(ctx, slug, showAuthor): Promise<{ slug: string; showAuthor: boolean }>` — Toggles public `@login` display.
 - `signOut(ctx): Promise<void>` — Calls `POST /api/auth/logout`.
 - `deleteAccount(ctx): Promise<void>` — Calls `DELETE /api/me`.
+- `client/src/core/dashboard.ts` exports pure helpers (`sortBlueprints`, `partitionPinned`, `parsePins`, `computeOnboardingSteps`).
+- Workspace tools in `client/src/core/`:
+  - `export.ts`: `toCsv`, `toMarkdown`.
+  - `format.ts`: lazy-loaded `formatSql` via `sql-formatter`.
+  - `sqlFile.ts`: `toSqlFile`, `fromSqlFile`, `sqlFilename`, `downloadSqlFile`.
+  - `badge.ts`: `badgeMarkdown`.
+  - `toast.ts` + `useToasts()`: app-wide notification queue (`toast()`, `dismissToast()`), rendered by `ui/Toaster.tsx`.
+  - `shortcuts.ts`: single-source `SHORTCUTS` registry, `RUN_KEY`, `isTypingTarget()`.
+  - `runner/preload.ts`: `preloadEngine()` warms worker + PGlite `.wasm`/`.data` on hover/focus or dashboard mount.
 
 ### Local-only link helpers (`client/src/core/localLink.ts`)
 - `encodeLocalLink(input, title): Promise<string>` — Refuses BLOCK secrets (`ApiError` 422), compresses `{ t, s, d, q }` with `CompressionStream('deflate-raw')`, and returns `v1.<base64url>`.

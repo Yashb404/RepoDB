@@ -25,6 +25,24 @@ export type RunError = {
 
 export type Timings = Partial<Record<Phase, number>>;
 
+export type CatalogColumn = {
+  name: string;
+  type: string;
+  nullable: boolean;
+  default: string | null;
+};
+
+export type CatalogTable = {
+  name: string;
+  columns: CatalogColumn[];
+  constraints: string[];
+  indexes: string[];
+};
+
+export type Catalog = {
+  tables: CatalogTable[];
+};
+
 export type RunOutcome =
-  | { ok: true; timings: Timings; results: ResultSet[]; totalSets: number }
-  | { ok: false; timings: Timings; error: RunError };
+  | { ok: true; timings: Timings; results: ResultSet[]; totalSets: number; catalog: Catalog }
+  | { ok: false; timings: Timings; error: RunError; catalog?: Catalog };

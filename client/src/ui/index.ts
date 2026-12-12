@@ -16,4 +16,6 @@ export { ResizeHandle } from './ResizeHandle';
 export { formatRelativeTime, RelativeTime } from './RelativeTime';
 export { SecretField } from './SecretField';
 export { SegmentedControl, type SegmentOption } from './SegmentedControl';
+export { Skeleton, SkeletonRegion, WorkspaceSkeleton } from './Skeleton';
 export { Tabs, type TabItem } from './Tabs';
+export { Toaster, type ToasterEntry } from './Toaster';

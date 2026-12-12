@@ -11,7 +11,7 @@ import { blueprintPath, navigate, playgroundPath } from '../core/route';
 import type { RunInput } from '../core/runner/types';
 import type { EngineApi } from '../core/runner/useEngine';
 import { scanInput, type FieldFinding } from '../core/secrets';
-import { Button, buttonClasses, EmptyState } from '../ui';
+import { Button, buttonClasses, EmptyState, WorkspaceSkeleton } from '../ui';
 
 type DecodeState =
   | { hash: string; status: 'error'; reason: 'invalid' | 'too-large' | 'unsupported-version' }
@@ -55,7 +55,7 @@ export function LocalPage({ engine, onFlash }: Props) {
   const findings = useMemo(() => (saveOpen ? scanInput(input) : []), [saveOpen, input]);
 
   if (!decodeState || decodeState.hash !== hash) {
-    return <p className="label px-1 py-6">Decoding local-only link…</p>;
+    return <WorkspaceSkeleton />;
   }
 
   if (decodeState.status === 'error') {

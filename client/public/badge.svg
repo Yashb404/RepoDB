@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="124" height="20" role="img" aria-label="Open in RepoDB">
+  <title>Open in RepoDB</title>
+  <rect width="60" height="20" rx="3" fill="#18181b"/>
+  <rect x="57" width="67" height="20" rx="3" fill="#3ecf8e"/>
+  <rect x="57" width="6" height="20" fill="#3ecf8e"/>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" font-weight="600" text-anchor="middle">
+    <text x="30" y="14" fill="#e4e4e7">Open in</text>
+    <text x="90" y="14" fill="#052e1c">RepoDB</text>
+  </g>
+</svg>

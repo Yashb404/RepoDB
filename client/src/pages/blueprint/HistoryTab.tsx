@@ -2,11 +2,19 @@ import type { RevisionList, RevisionSummary } from '@repodb/contract';
 import { GitCommitHorizontal } from 'lucide-react';
 import { Link } from '../../components/Link';
 import { blueprintPath } from '../../core/route';
-import { Badge, buttonClasses, RelativeTime } from '../../ui';
+import { Badge, buttonClasses, RelativeTime, Skeleton, SkeletonRegion } from '../../ui';
 
 /** Revisions as a commit list, newest first, grouped by the day they were saved. */
 export function HistoryTab({ slug, revList, currentRev }: { slug: string; revList: RevisionList | null; currentRev: number }) {
-  if (!revList) return <p className="py-6 text-[13px] text-fg-muted">Loading history…</p>;
+  if (!revList) {
+    return (
+      <SkeletonRegion label="Loading history" className="space-y-3">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-14 w-full" />
+        ))}
+      </SkeletonRegion>
+    );
+  }
 
   const groups = new Map<string, RevisionSummary[]>();
   for (const r of revList.revisions) {

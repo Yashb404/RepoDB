@@ -2,6 +2,7 @@ import { Cpu, Database, Server } from 'lucide-react';
 import { Link } from '../components/Link';
 import { DiffPreview, ForkFlowPreview, WorkbenchPreview } from '../components/public/Previews';
 import { playgroundPath } from '../core/route';
+import { preloadEngine } from '../core/runner/preload';
 import { buttonClasses } from '../ui';
 
 const STEPS = [
@@ -79,7 +80,7 @@ export function HowItWorksPage() {
               </li>
             ))}
           </ul>
-          <Link to={playgroundPath()} className={`${buttonClasses('primary')} mt-10 h-10 px-5 text-sm`}>
+          <Link to={playgroundPath()} onPointerEnter={preloadEngine} onFocus={preloadEngine} className={`${buttonClasses('primary')} mt-10 h-10 px-5 text-sm`}>
             Try it in the playground
           </Link>
         </div>

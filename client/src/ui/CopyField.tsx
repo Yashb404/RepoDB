@@ -1,14 +1,10 @@
-import { useState } from 'react';
 import { Button } from './Button';
 
-export function CopyField({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-
+export function CopyField({ value, label, onCopy }: { value: string; label: string; onCopy?: () => void }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      onCopy?.();
     } catch {
       // Clipboard unavailable in some headless contexts
     }
@@ -20,7 +16,7 @@ export function CopyField({ value, label }: { value: string; label: string }) {
       <div className="flex items-center gap-2 rounded-md border border-border bg-bg px-3 py-2">
         <code className="min-w-0 flex-1 truncate font-code text-xs text-fg">{value}</code>
         <Button size="sm" variant="secondary" onClick={copy}>
-          {copied ? 'Copied' : 'Copy'}
+          Copy
         </Button>
       </div>
     </div>

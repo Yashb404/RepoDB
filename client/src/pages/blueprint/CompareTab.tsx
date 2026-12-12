@@ -3,7 +3,7 @@ import { DiffView } from '../../components/DiffView';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { useCompare } from '../../core/hooks';
 import { blueprintPath, navigate } from '../../core/route';
-import { EmptyState, selectClasses } from '../../ui';
+import { EmptyState, selectClasses, Skeleton, SkeletonRegion } from '../../ui';
 import { NotFound } from '../NotFound';
 
 /** Any two revisions side by side: pick base and head, see the files changed. */
@@ -11,7 +11,14 @@ export function CompareTab({ slug, base, head }: { slug: string; base: number | 
   const compare = useCompare(slug, base, head);
 
   if (compare.state === 'missing') return <NotFound />;
-  if (compare.state === 'loading') return <p className="py-6 text-[13px] text-fg-muted">Loading comparison…</p>;
+  if (compare.state === 'loading') {
+    return (
+      <SkeletonRegion label="Loading comparison" className="space-y-3">
+        <Skeleton className="h-10 w-96" />
+        <Skeleton className="h-44 w-full rounded-lg" />
+      </SkeletonRegion>
+    );
+  }
   if (compare.state === 'failed') return <ErrorBanner error={compare.error} />;
   if (compare.state === 'single') {
     return <EmptyState title="Only one revision so far" description="Save another revision on the SQL tab to compare changes between revisions." />;

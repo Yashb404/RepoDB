@@ -63,7 +63,9 @@ async function main() {
       await p.goto(WEB + '/new');
       await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
       await run(p);
+      await p.getByRole('region', { name: 'Tables' }).getByRole('button', { name: /products/ }).waitFor();
       await shot('playground');
+      await shot('schema-browser');
       await p.getByLabel('Query SQL').fill('SELECT name\nFROM products\nWHERE price > 10;');
       await p.getByRole('button', { name: /^▶ Run/ }).click();
       await p.getByRole('alert').first().waitFor();
@@ -120,14 +122,37 @@ async function main() {
       await p.waitForTimeout(1000);
       await shot('proposal');
 
-      // Sign in (the e2e server's fake GitHub), link the blueprints, then the dashboard.
+      // Sign in as alice, link her blueprints, then have bob fork and propose so the dashboard shows an open proposal.
       await p.goto(WEB + '/me');
       await p.getByRole('link', { name: 'Sign in with GitHub' }).first().click();
       await p.getByRole('link', { name: 'Continue as alice' }).click();
       await p.getByRole('button', { name: /@alice/ }).first().waitFor();
       await p.goto(WEB + '/me');
       await p.getByRole('button', { name: 'Link all to my account' }).click();
-      await p.waitForTimeout(1000);
+
+      const bobCtx = await browser.newContext();
+      const bobPage = await bobCtx.newPage();
+      await bobPage.goto(WEB + '/new');
+      await bobPage.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
+      await bobPage.getByRole('link', { name: 'Sign in with GitHub' }).first().click();
+      await bobPage.getByRole('link', { name: 'Continue as bob' }).click();
+      await bobPage.getByRole('button', { name: /@bob/ }).first().waitFor();
+      await bobPage.goto(parentUrl);
+      await bobPage.getByRole('button', { name: /^Fork/ }).click();
+      await bobPage.getByRole('button', { name: 'Done' }).click();
+      await bobPage.getByLabel('Query SQL').fill("SELECT name FROM products WHERE attrs->>'color' = 'green';");
+      await bobPage.getByLabel('Revision message').fill('Green products');
+      await bobPage.getByRole('button', { name: 'Save revision' }).click();
+      await bobPage.getByText('Revision 2 of 2').waitFor();
+      await bobPage.getByRole('button', { name: 'Propose changes to parent' }).click();
+      await bobPage.getByRole('dialog').getByLabel('Title').fill('Include green products');
+      await bobPage.getByRole('button', { name: 'Submit proposal' }).click();
+      await bobPage.getByText('Your proposals to this parent').waitFor();
+      await bobCtx.close();
+
+      await p.reload();
+      await p.getByRole('region', { name: 'Needs your review' }).waitFor();
+      await p.waitForTimeout(500);
       await shot('dashboard');
 
       // Phone width.

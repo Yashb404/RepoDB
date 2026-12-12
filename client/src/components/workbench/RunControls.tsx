@@ -1,9 +1,10 @@
 import { Square } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { RUN_KEY } from '../../core/shortcuts';
 import type { RunState } from '../../core/runner/useEngine';
 import type { Timings } from '../../core/runner/types';
 
-export const RUN_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘ ↵' : 'Ctrl ↵';
+export { RUN_KEY };
 
 /** The one primary action. While a query runs it turns into Stop. */
 export function RunButton({ run, disabled, onRun, onStop }: { run: RunState; disabled: boolean; onRun: () => void; onStop: () => void }) {

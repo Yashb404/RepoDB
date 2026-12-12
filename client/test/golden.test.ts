@@ -170,3 +170,79 @@ describe('errors', () => {
     expect(outcome.error.detail).toMatch(/Key \(id\)=\(1\) already exists/);
   });
 });
+
+describe('catalog (schema browser)', () => {
+  it('returns tables, columns, constraints, and indexes for all three presets', async () => {
+    const jsonb = await runOk(preset('jsonb-filter'));
+    expect(jsonb.catalog).toEqual({
+      tables: [
+        {
+          name: 'products',
+          columns: [
+            { name: 'id', type: 'integer', nullable: false, default: "nextval('products_id_seq'::regclass)" },
+            { name: 'name', type: 'text', nullable: false, default: null },
+            { name: 'attrs', type: 'jsonb', nullable: false, default: null },
+          ],
+          constraints: ['PRIMARY KEY (id)'],
+          indexes: [
+            'CREATE INDEX products_attrs_gin ON public.products USING gin (attrs)',
+            'CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)',
+          ],
+        },
+      ],
+    });
+
+    const ranking = await runOk(preset('window-ranking'));
+    expect(ranking.catalog).toEqual({
+      tables: [
+        {
+          name: 'employees',
+          columns: [
+            { name: 'id', type: 'integer', nullable: false, default: "nextval('employees_id_seq'::regclass)" },
+            { name: 'name', type: 'text', nullable: false, default: null },
+            { name: 'dept', type: 'text', nullable: false, default: null },
+            { name: 'salary', type: 'integer', nullable: false, default: null },
+          ],
+          constraints: ['PRIMARY KEY (id)'],
+          indexes: ['CREATE UNIQUE INDEX employees_pkey ON public.employees USING btree (id)'],
+        },
+      ],
+    });
+  });
+
+  it('captures index-vs-seq catalog before query.sql so query-created events_user_id_idx is excluded', async () => {
+    const indexSeq = await runOk(preset('index-vs-seq'));
+    expect(indexSeq.catalog.tables).toHaveLength(1);
+    const events = indexSeq.catalog.tables[0]!;
+    expect(events.name).toBe('events');
+    expect(events.columns.map((c) => [c.name, c.type, c.nullable])).toEqual([
+      ['id', 'bigint', false],
+      ['user_id', 'integer', false],
+      ['kind', 'text', false],
+      ['created_at', 'timestamp with time zone', false],
+    ]);
+    expect(events.constraints).toEqual(['PRIMARY KEY (id)']);
+    expect(events.indexes).toEqual(['CREATE UNIQUE INDEX events_pkey ON public.events USING btree (id)']);
+    expect(events.indexes.join('\n')).not.toContain('events_user_id_idx');
+  });
+
+  it('returns no catalog on schema error, and keeps catalog on query-phase error', async () => {
+    const schemaErr = await run({ schemaSql: 'CREATE TABEL broken (x int);' });
+    expect(schemaErr.ok).toBe(false);
+    if (!schemaErr.ok) {
+      expect(schemaErr.error.phase).toBe('schema');
+      expect(schemaErr.catalog).toBeUndefined();
+    }
+
+    const queryErr = await run({
+      schemaSql: 'CREATE TABLE t (id int PRIMARY KEY);',
+      seedSql: 'INSERT INTO t VALUES (1);',
+      querySql: 'SELECT nonexistent FROM t;',
+    });
+    expect(queryErr.ok).toBe(false);
+    if (!queryErr.ok) {
+      expect(queryErr.error.phase).toBe('query');
+      expect(queryErr.catalog?.tables.map((t) => t.name)).toEqual(['t']);
+    }
+  });
+});

@@ -143,6 +143,37 @@ async function measureLanding(browser: Browser) {
   console.log(`Postgres wasm/worker requests: ${engineRequests}`);
 }
 
+/** Measures landing -> click "Open the playground" -> first result, with and without a 300 ms hover first. */
+async function measurePreload(browser: Browser) {
+  const directMs: number[] = [];
+  const hoverMs: number[] = [];
+
+  for (let i = 0; i < RUNS; i++) {
+    for (const withHover of [false, true]) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await page.goto(BASE_URL);
+      const link = page.getByRole('link', { name: 'Open the playground' });
+      await link.waitFor({ state: 'visible', timeout: 30_000 });
+      if (withHover) {
+        await link.hover();
+        await page.waitForTimeout(300);
+      }
+      const t0 = performance.now();
+      await link.click();
+      await page.getByText(/● Postgres \d+/).waitFor({ state: 'visible', timeout: 60_000 });
+      await page.getByRole('button', { name: /^▶ Run/ }).click();
+      await page.getByRole('table').first().waitFor({ state: 'visible', timeout: 60_000 });
+      (withHover ? hoverMs : directMs).push(performance.now() - t0);
+      await context.close();
+    }
+  }
+
+  console.log('\n=== Landing -> playground preload comparison (localhost) ===');
+  summarize('Click -> first result', directMs);
+  summarize('Hover 300 ms -> click -> result', hoverMs);
+}
+
 async function main() {
   const preview = await startPreview();
   const browser = await chromium.launch();
@@ -150,6 +181,7 @@ async function main() {
     console.log(`Date: ${new Date().toISOString()}`);
     console.log(`Node: ${process.version} | Chrome: ${browser.version()} | OS: ${os.type()} ${os.release()} | CPU: ${os.cpus()[0]?.model ?? 'unknown'} (${os.cpus().length} cores) | RAM: ${(os.totalmem() / 1024 ** 3).toFixed(1)} GiB`);
     await measureLanding(browser);
+    await measurePreload(browser);
     await measureSuite(browser, false);
     await measureSuite(browser, true);
   } finally {

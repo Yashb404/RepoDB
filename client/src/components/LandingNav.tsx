@@ -2,6 +2,7 @@ import { Menu as MenuIcon, X } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../core/auth';
 import { dashboardPath, howItWorksPath, playgroundPath, securityPath, type Route } from '../core/route';
+import { preloadEngine } from '../core/runner/preload';
 import { buttonClasses } from '../ui';
 import { SignInLink, UserMenu } from './AccountControls';
 import { Link } from './Link';
@@ -45,7 +46,7 @@ export function LandingNav({ route, returnTo }: { route: Route; returnTo: string
             {enabled && !user && <SignInLink returnTo={returnTo} />}
             {enabled && user && <UserMenu user={user} returnTo={returnTo} />}
           </span>
-          <Link to={playgroundPath()} className={`${buttonClasses('primary')} hidden sm:inline-flex`}>
+          <Link to={playgroundPath()} onPointerEnter={preloadEngine} onFocus={preloadEngine} className={`${buttonClasses('primary')} hidden sm:inline-flex`}>
             Open playground
           </Link>
           <button
@@ -76,7 +77,7 @@ export function LandingNav({ route, returnTo }: { route: Route; returnTo: string
             </li>
           </ul>
           <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3 sm:hidden">
-            <Link to={playgroundPath()} className={`${buttonClasses('primary')} h-10 w-full`}>
+            <Link to={playgroundPath()} onPointerEnter={preloadEngine} onFocus={preloadEngine} className={`${buttonClasses('primary')} h-10 w-full`}>
               Open playground
             </Link>
             {enabled && !user && <SignInLink returnTo={returnTo} />}

@@ -4,11 +4,15 @@ import { EngineBadge } from './components/EngineBadge';
 import { Link } from './components/Link';
 import { Notice } from './components/Notice';
 import { PublicLayout } from './components/PublicLayout';
+import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { parseAuthError } from './core/auth';
 import type { Flash } from './core/flash';
-import { useLinkNotice } from './core/hooks';
+import { useLinkNotice, useToasts } from './core/hooks';
 import { dashboardPath, useRoute } from './core/route';
 import type { EngineStatus } from './core/runner/engine';
+import { isTypingTarget } from './core/shortcuts';
+import { dismissToast } from './core/toast';
+import { Toaster, WorkspaceSkeleton } from './ui';
 import { AccountPage } from './pages/AccountPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
@@ -21,9 +25,22 @@ const WorkspaceShell = lazy(() => import('./components/WorkspaceShell'));
 export function App() {
   const route = useRoute();
   const linkNotice = useLinkNotice();
+  const toasts = useToasts();
   const [flash, setFlash] = useState<Flash | null>(null);
   const [engineStatus, setEngineStatus] = useState<EngineStatus | null>(null);
   const [authError, setAuthError] = useState<string | null>(() => parseAuthError(window.location.search));
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target)) {
+        e.preventDefault();
+        setShortcutsOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     if (!authError) return;
@@ -60,34 +77,42 @@ export function App() {
 
   if (route.page === 'landing' || route.page === 'how' || route.page === 'security') {
     return (
-      <PublicLayout route={route} returnTo={currentPath} notices={notices}>
-        {route.page === 'landing' && <LandingPage />}
-        {route.page === 'how' && <HowItWorksPage />}
-        {route.page === 'security' && <SecurityPage />}
-      </PublicLayout>
+      <>
+        <PublicLayout route={route} returnTo={currentPath} notices={notices}>
+          {route.page === 'landing' && <LandingPage />}
+          {route.page === 'how' && <HowItWorksPage />}
+          {route.page === 'security' && <SecurityPage />}
+        </PublicLayout>
+        <Toaster toasts={toasts} onDismiss={dismissToast} />
+      </>
     );
   }
 
   const workspace = route.page === 'playground' || route.page === 'blueprint' || route.page === 'local';
 
   return (
-    <AppShell
-      route={route}
-      returnTo={currentPath}
-      wide={workspace}
-      topRight={showEngine && engineStatus ? <EngineBadge status={engineStatus} /> : null}
-    >
-      <div className="flex flex-1 flex-col gap-4">
-        {notices}
-        {workspace && (
-          <Suspense fallback={<p className="label px-1 py-6">Loading workspace…</p>}>
-            <WorkspaceShell route={route} flash={flash} onFlash={setFlash} onStatus={setEngineStatus} />
-          </Suspense>
-        )}
-        {route.page === 'dashboard' && <DashboardPage />}
-        {route.page === 'account' && <AccountPage />}
-        {route.page === 'missing' && <NotFound />}
-      </div>
-    </AppShell>
+    <>
+      <AppShell
+        route={route}
+        returnTo={currentPath}
+        wide={workspace}
+        topRight={showEngine && engineStatus ? <EngineBadge status={engineStatus} /> : null}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+      >
+        <div className="flex flex-1 flex-col gap-4">
+          {notices}
+          {workspace && (
+            <Suspense fallback={<WorkspaceSkeleton />}>
+              <WorkspaceShell route={route} flash={flash} onFlash={setFlash} onStatus={setEngineStatus} />
+            </Suspense>
+          )}
+          {route.page === 'dashboard' && <DashboardPage />}
+          {route.page === 'account' && <AccountPage />}
+          {route.page === 'missing' && <NotFound />}
+        </div>
+      </AppShell>
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <Toaster toasts={toasts} onDismiss={dismissToast} />
+    </>
   );
 }

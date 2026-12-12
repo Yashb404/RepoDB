@@ -1,9 +1,9 @@
 import type { BlueprintView, Expiry } from '@repodb/contract';
-import { Clock, GitFork, GitPullRequestArrow, History, Link2 } from 'lucide-react';
+import { Clock, FileDown, GitFork, GitPullRequestArrow, History, Link2, MoreHorizontal } from 'lucide-react';
 import { Link } from '../../components/Link';
 import { blueprintPath } from '../../core/route';
 import { timeUntil } from '../../core/time';
-import { Avatar, Badge, Button, selectClasses } from '../../ui';
+import { Avatar, Badge, Button, Menu, menuItemClasses, selectClasses } from '../../ui';
 
 const FORK_EXPIRY: { value: Expiry; label: string }[] = [
   { value: '1h', label: '1 hour' },
@@ -26,6 +26,7 @@ type Props = {
   onFork: () => void;
   onPropose: () => void;
   onLocalLink: () => void;
+  onDownloadSql: () => void;
 };
 
 /** Owner / title, the facts about this blueprint, and its actions (fork, propose, local link). */
@@ -72,6 +73,26 @@ export function BlueprintHeader(props: Props) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        <Menu
+          trigger={<MoreHorizontal size={15} />}
+          triggerAriaLabel="Blueprint actions"
+          triggerClassName="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-fg-muted hover:bg-surface-2 hover:text-fg"
+        >
+          {(close) => (
+            <button
+              type="button"
+              role="menuitem"
+              className={menuItemClasses}
+              onClick={() => {
+                props.onDownloadSql();
+                close();
+              }}
+            >
+              <FileDown size={14} aria-hidden="true" />
+              Download .sql
+            </button>
+          )}
+        </Menu>
         <Button variant="ghost" onClick={props.onLocalLink}>
           <Link2 size={14} aria-hidden="true" />
           Copy local-only link
