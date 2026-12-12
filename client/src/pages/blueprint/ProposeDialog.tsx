@@ -49,7 +49,7 @@ export function ProposeDialog({ open, latestRev, revisions, busy, error, onClose
               {revisions.map((r) => (
                 <option key={r.rev} value={r.rev}>
                   rev {r.rev}
-                  {r.message ? ` — ${r.message}` : ''}
+                  {r.message ? `: ${r.message}` : ''}
                 </option>
               ))}
             </select>

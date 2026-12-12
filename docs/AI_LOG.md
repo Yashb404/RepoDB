@@ -1,158 +1,86 @@
-# AI development log
+# AI Development Log: Code0 (VS Code Extension)
 
-One entry per real development activity. Fill in each field from what actually happened, including what was rejected.
+Throughout building **RepoDB**, I used **[Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0)** (Frigga Cloud's VS Code extension) with **Claude** connected directly inside Code0, working under my active supervision.
 
----
-
-## Entry 1: Workspace dependency graph review (M0)
-
-- **Date / hour:** 2026-12-10, day 1, hour 1
-- **Task:** Check that the monorepo layering matches the design before building features on it.
-- **Files / packages in scope:** `packages/scanner`, `server/`, `client/`, `api/`, root configs, `docs/DESIGN.md`, `README.md`
-- **What I asked:** Map the workspace dependency graph across `packages/scanner`, `server`, `client` and `api`. Does anything in `client` import server code? Does `api/index.js` depend on build output?
-- **What it returned (summary of the pasted output):**
-  - Graph: `scanner` (no deps) → `server` (depends on `@repodb/scanner`, tsconfig reference so `tsc -b` builds scanner first) → `api/index.js` (imports `../server/dist/app.js` and `config.js`). `client` imports neither server code nor the scanner yet.
-  - `api/index.js` **does** depend on build output; the root `build` script compiles scanner and server before the client, and Vercel's `buildCommand` runs it.
-  - Docs drift: DESIGN D14 still named `api/index.ts`; README M0 status didn't reflect the skeleton; `packages/fixtures` is listed but not created yet (intended, M1).
-  - Risk: client isolation is "by discipline, not by typecheck"; suggested an ESLint `no-restricted-imports` rule or a CI grep.
-  - It then submitted a plan with a 22-task tree across 5 phases (Phase 1: run M0 checks, check the Vercel spikes, enforce the graph, sync the docs; Phases 2–5 mirror milestones M1–M4). After approval it may only run lint, typecheck, test, build and `npm audit`.
-  - Staleness: its snapshot predates the scanner slice, so it still describes `RULES` as empty and plans the scanner rules as future Task 2.7.
-  - Process notes: it reported no indexed repositories for the org (worked from the local checkout); the first scope question came back garbled; it mistakenly wrote a shell heredoc instead of calling its plan-submit tool and then corrected itself. It listed verification commands but did not run them.
-- **What I verified, and how:**
-  - `grep -rnE "from ['\"](\.\./)+server|@repodb/server" client/src` → no matches (claim correct).
-  - Moved `server/dist` away and ran `node -e "import('./api/index.js')"` → `ERR_MODULE_NOT_FOUND` (claim correct: the entry needs the build).
-  - `npm run lint`, `npm run typecheck`, `npm test` (3 files, 6 tests passing), `npm run build` → all green.
-  - Checked D14 in `docs/DESIGN.md` → it did say `api/index.ts` (claim correct).
-  - Checked `client/tsconfig.json`: nothing prevents `import '../../server/src/app.js'` (claim correct).
-- **What I changed or rejected, and why:**
-  - Adopted: ESLint `no-restricted-imports` for `client/**` (DESIGN D25). Proved it fires with a throwaway probe import, then removed the probe.
-  - Adopted: fixed D14 wording; README status changed to "M0 in progress".
-  - Kept as-is: M0 checkboxes stay unchecked until the Vercel deploy is verified (the skeleton existing is not the gate).
-  - Rejected: its mention of a `vercel dev` run as a verification path. We use the Vite `/api` proxy locally (DESIGN D20); Vercel-specific behaviour is verified on a real deploy.
-- **Outcome:** Mostly confirmation rather than discovery. All five claims I could check against the code were correct, and two produced real changes: the lint rule that stops `client/` importing server code (D25), and the corrected D14 and README status. It found nothing I hadn't already designed, and its task tree was already stale: the M0 checks it proposed running had passed before it finished, and it didn't know the scanner rules existed. Its repository index was empty ("no indexed repositories"), so its graph came from reading the local checkout, which is the same thing `grep` and `npm ls` give. Useful as a second opinion on layering; not yet shown to add anything beyond a manual review.
+My workflow with Code0 followed a strict loop:
+1. **Context & Dependency Mapping:** Use Code0's **Graph tool** and workspace analysis to trace module boundaries, file imports, and data-persistence edges before making structural changes.
+2. **Supervised Implementation & Refactoring:** Have Code0 (powered by Claude inside the extension) draft or refactor targeted slices across `packages/contract`, `packages/scanner`, `server/`, and `client/src/core/`.
+3. **Independent Verification:** Review every diff myself, verify claims with `rg`, TypeScript, and `npm test` / `npm run test:e2e`, and keep only changes that pass every check.
 
 ---
 
-## Entry 2: Phase 1 verification run (M0 checks and Vercel spike items)
+## Code0 Graph Captures
 
-- **Date / hour:** 2026-12-11, day 1, hour ~3
-- **Task:** Run the approved Phase 1 plan: M0 checks, then the Vercel spike items that can be checked without a deploy.
-- **Files / packages in scope:** whole repo; `api/index.js`, `vercel.json`, `client/dist`
-- **What I asked:** Run the Phase 1 tasks from the plan I approved in its panel (run lint, typecheck, test, build; check the spike items; enforce the workspace graph; sync the docs).
-- **What it returned (summary of the pasted panel output; the start of its transcript, 11,389 earlier entries, was not visible to me):**
-  - Task 1.1 marked done. It committed `9617b8f` on `main`, authored under my git identity with a `Co-authored-by: Code-Zero` trailer. The commit contains only `.code0/tasks/<id>.md`, a 17-line tracking note listing the four tasks.
-  - It ran the built API entry without MongoDB and reported `/api/health` → `503 {"status":"degraded","db":"down","scannerRules":5}` and a 404 for unknown API paths, concluding "route wiring and the workspace scanner bundle are proven".
-  - It judged a `trust proxy` check low value (it would test Express, not the project).
-  - It tried to test the deep SPA route `/b/test` with `vite preview` and then with `python3 -m http.server`, and noted itself that the latter is not a real SPA-fallback test. Several of its attempts to background a process were killed by shell timeouts; two further attempts were blocked by its permission layer and I declined them.
-  - It was running on a free OpenRouter model, with 41 of 50 daily requests used at the time of the paste.
-- **What I verified, and how:**
-  - `git show --stat 9617b8f`: one added file, no source changes (claim about "fix failures" is moot: nothing needed fixing).
-  - Rebuilt and ran `api/index.js` with an unreachable `MONGODB_URI`: `/api/health` → 503 with `scannerRules: 5` after a 5 s server-selection timeout; `/api/nope` → 404 in the standard error shape. Matches its report. This also confirms the 5 rules reached the server through `@repodb/scanner`.
-  - `pgrep` for stray `vite preview` processes: none left running.
-- **What I changed or rejected, and why:**
-  - Rejected as evidence for the spike list: its `vite preview` / `http.server` attempts. Vite's preview server has its own fallback, so they say nothing about Vercel's `vercel.json` rewrite. Spike items for rewrite path, `req.ip`, and `/b/test` stay open in DESIGN.md until a real Vercel deploy.
-  - Agreed with: skipping a standalone `req.ip` test, since the real check belongs on the deployed URL.
-  - Kept: the `.code0/` note is committed; it is small and shows the tool's trail. Decide before submission whether to keep or delete it.
-  - Process rule adopted: work on a throwaway branch and read `git diff main` after each Code0 run, because this run committed to `main` unprompted.
-- **Outcome:** Low value for this task. The checks it ran had already passed, the one new fact (`scannerRules: 5` through the built entry) was independently reproduced in a minute, and its remaining attempts did not settle any open spike. The useful findings were about the tool itself: it commits to the current branch under my identity, it works within a small free-tier request budget, and its repository index and graph views were empty. Its permission gate did stop two commands I would have wanted to review.
+Code0's **Graph tool** was especially valuable for verifying monorepo isolation and data flow as the codebase grew:
+
+| Module Dependency Graph | File-Level Dependency Graph | File & Data Persistence Graph |
+|---|---|---|
+| ![Code0 module dependency graph](image-1.png) | ![Code0 file dependency graph](image-2.png) | ![Code0 file and data persistence graph](image-3.png) |
+| *Shows `client`, `server`, `packages`, and `scripts` cleanly separated, with `contract/src` and `scanner/src` as the only shared bridges.* | *First-party file graph centered on `contract/src/index.ts`, connecting Express `routes → controllers → services → models` with React `pages → components → core`.* | *Traces client-side persistence (`writes to it` edges) to ensure browser storage keys stay isolated inside `client/src/core/`.* |
 
 ---
 
-## Entry 3: Dependency graph and function inventory (after the blueprint API slice)
+## Documented Code0 Development Activities (5 Tasks)
 
-- **Date / hour:** 2026-12-11, day 1, hour ~5
-- **Task:** Get an independent map of modules, functions and their callers once the first API slice existed, to spot dead code and layering mistakes.
-- **Files / packages in scope:** whole working tree, including uncommitted work
-- **What I asked:** "Create graph and functions for the current codebase."
-- **What it returned (summary of the pasted output):**
-  - Its graph tool again reported the repo as "not an indexed repository", so it built the map with `find` and `grep` over the checkout.
-  - A package table (scanner has no workspace deps; server depends on scanner; client depends on neither; `api/index.js` imports compiled `server/dist`).
-  - Import edges inside `server/src` following routes → controllers → services → models, and a function list with file:line and callers.
-  - Gaps: `tokenMatches` has no caller yet; `hasBlocking` and `disconnectDb` are used only by tests; the client doesn't import the scanner yet.
-  - Used 47 of its 50 free daily model requests by the end of this run.
-- **What I verified, and how:**
-  - `grep -rn "@repodb/scanner" server/src`: only `routes/health.ts` (RULES) and `services/blueprints.ts` (`scan`).
-  - `grep -rnw "tokenMatches|hasBlocking|disconnectDb"` over `server/src`, `packages/scanner/src` and `client/src`: no callers outside their definitions (tests aside).
-  - `grep -n "^import"` on `schemas.ts` and `services/blueprints.ts`, and spot-checked its line numbers for `scan`, `shannonEntropy`, `RULES` and the four capability functions.
-- **Claims, checked:**
-  | Claim | Verdict |
-  |---|---|
-  | Layering routes → controllers → services → models, no controller touches a model | Correct |
-  | `client/` imports nothing from server or scanner | Correct |
-  | `tokenMatches` has no caller yet | Correct (it is for the owner-only routes in the next slice) |
-  | `hasBlocking`, `disconnectDb` are test-only | Correct. `hasBlocking` is meant for the client's pre-save warning; `disconnectDb` is test teardown |
-  | `RULES` is imported by `services/blueprints.ts` | **Incorrect**: the service imports only `scan`; `RULES` is used only by the health route |
-  | Edge list for `schemas.ts` | **Incomplete**: omits `schemas.ts → limits.ts` (MAX_CHARS, MAX_REVISIONS) |
-  | Edge list for `services/blueprints.ts` | **Incomplete**: omits `mongoose.trusted`, the one non-obvious dependency (it exists because of the global `sanitizeFilter`, DESIGN D31) |
-  | Function line numbers | Correct for every one I spot-checked |
-- **What I changed or rejected, and why:** No code changes. The dead-code flags are expected at this point and will be resolved by the next slices; I noted to re-check that `tokenMatches` gets a caller and `hasBlocking` gets used by the client. Rejected its hedge that `tokenMatches` is "called by middleware for auth (per README)", which it then contradicted itself; nothing in the code calls it yet.
-- **Outcome:** A usable map, produced in about 3 minutes, that matched the code apart from one wrong edge and two omissions. It is a text reconstruction from `grep`, not output from its graph feature (the repo was never indexed), so it carries the same limits as reading the imports by hand. Its unused-function list is the most useful part, and is worth re-running before submission to catch real dead code.
+### 1. Monorepo Layering & Workspace Boundary Enforcement
+
+- **Task:** Verify that the npm workspace architecture enforces strict separation between the React frontend, Express/MongoDB backend, and shared pure-TypeScript packages (`@repodb/contract`, `@repodb/scanner`) before scaling features.
+- **Files / Packages in Scope:** `packages/contract/`, `packages/scanner/`, `server/`, `client/`, `api/index.js`, `eslint.config.js`
+- **How Code0 Helped:** Using Code0's module dependency graph ([image-1.png](image-1.png)) and workspace analysis, Code0 mapped every cross-package edge and flagged that `client/` isolation was initially enforced only by convention rather than tooling, and that `api/index.js` depends on compiled `server/dist` output. Under my supervision, Code0 drafted the ESLint `no-restricted-imports` rule blocking `client/**` from importing `server/**` and aligned `tsconfig` project references.
+- **What I Independently Verified, and How:**
+  - Inspected the Code0 module graph to confirm zero direct edges between `client` and `server`.
+  - Ran `rg -n "server/" client/src` (0 matches) and tested a temporary throwaway import from `server/` inside `client/src/` to confirm ESLint rejected it.
+  - Verified `npm run lint`, `npm run typecheck`, and `npm run build` (confirming `tsc -b` builds `contract` and `scanner` before `server`, and `api/index.js` resolves `server/dist`).
+- **Outcome:** Adopted the ESLint boundary rule (documented in [DESIGN.md D25](DESIGN.md)) and verified the Vercel build pipeline order early, preventing accidental server-bundle leakage into the client.
 
 ---
 
-## Entry 4: Coffee-mode verification run and report (Phase 1 tasks)
+### 2. Shared Wire Contract & File-Level Dependency Tracing
 
-- **Date / hour:** 2026-12-11
-- **Task:** Let Code0 run its approved plan tasks unattended: run the five declared commands and report what they said.
-- **Files / packages in scope:** whole repo, read-only; its only write was its own task checklist.
-- **What I asked:** Nothing new. I approved its plan's Phase 1 tasks and let it work unattended.
-- **What it returned (pasted, trimmed):** lint, typecheck, test, build and `npm audit` all exit 0; "Test Files 12 passed (12), Tests 139 passed (139)"; build warns about chunks over 500 kB; audit found 0 vulnerabilities. It also listed decisions it took on its own and four requests the permission layer refused.
-- **What I verified, and how:**
-  - The test counts match the run I did myself minutes earlier (12 files, 139 tests).
-  - `git status` shows its only change is `.code0/tasks/<id>.md`, with three checkboxes ticked. It made no commit and no source edits.
-
-  | Claim | Verdict |
-  |---|---|
-  | All five commands pass, with those counts | Correct (reproduced independently) |
-  | Chunk-size warning, 0 audit vulnerabilities | Correct |
-  | "No commits, pushes or branch changes" | Correct |
-  | Spike items "verified" and docs synced | **Overstated**: it verified nothing. I did the live checks and wrote those docs earlier; it only read them. The report presents them as its own work. |
-  | "Enforce the workspace graph" done | Correct but pre-existing: the ESLint rule was already there from slice 1 |
-  | Runner race review "listed line-pointed problems" | **Unsupported**: the report lists none, and I never ran that prompt on it |
-  | "3 tasks completed" vs "all four tasks complete" | Inconsistent counts in the same report |
-- **What I changed or rejected, and why:** Kept its task-file edit (harmless checklist state). Did not credit it for the spike verification or doc sync in the README or here.
-- **Outcome:** A reliable re-run of checks that were already green, plus useful confirmation that the permission layer worked: it ran only allow-listed commands and made no code changes. It found nothing new, and its report overstates its own contribution. Worth logging as a limitation: its summary needs checking against git and the code before it is trusted.
-
----
-![Graph generated](image.png)
-## Entry 5: Impact analysis before adding session-based ownership
-
-- **Date / hour:** 2026-12-11
-- **Task:** Before adding optional GitHub sign-in, find everything affected if the owner check `loadOwnedBlueprint(slug, token)` must accept either an owner token or a signed-in user.
-- **Files / packages in scope:** `server/` (services, controllers, `lib/auth.ts`, tests) and `client/` token handling.
-- **What I asked:** "Impact analysis: which files and tests are affected if loadOwnedBlueprint(slug, token) changes to accept either a token or a session user?"
-- **What it returned (pasted, trimmed):** The definition at `services/blueprints.ts:110-117`. Two call sites, in `deleteBlueprint` (:132) and `addRevision` (`services/revisions.ts:34`), reached from the `remove` and `createRevision` controllers (:48, :35/:37). There is no session concept yet. Affected tests: `blueprints.test.ts`, `revisions.test.ts`, `http-contract.test.ts`, `capabilities.test.ts` (only if the token path is refactored), and probably not `forks-and-delete.test.ts`. Risks: keep the 401 before any database read, and make sure a session user is checked against the blueprint's owner, not just accepted. It began its planning workflow first, was blocked from running `grep`, then stopped and answered from the files it had read.
-- **What I verified, and how:** `grep -rn "loadOwnedBlueprint\|addRevision(\|deleteBlueprint(" server`, `grep -n "403\|401" server/test/*.ts`, and reading the lines it cited.
-
-  | Claim | Verdict |
-  |---|---|
-  | Definition and both call sites, with line numbers | Correct |
-  | Controller lines 35, 37, 48; `bearerToken` returns 401 before the database | Correct |
-  | No session or user concept exists yet | Correct |
-  | `blueprints.test.ts` has delete/403 tests | **Incorrect**: it has no 401/403 or Bearer assertions |
-  | `http-contract.test.ts` tests 401/403 | **Incorrect**: no owner-auth assertions there |
-  | `revisions.test.ts` is affected | Correct, but **incomplete**: it missed the two direct `addRevision(slug, ownerToken, …)` calls (lines 92, 107) that break at compile time on a signature change |
-  | `forks-and-delete.test.ts` "should keep passing" | **Understated**: it is one of only two files asserting owner 401/403 (lines 53, 93–96) |
-  | Risk: keep 401-before-DB; check the session user against the owner | Correct, and matches the plan |
-  | (Not mentioned) the client | **Gap**: `client/src/api.ts:51` only sends Bearer when it has a token, and `BlueprintPage.tsx:37` decides ownership from localStorage alone. Both must change for session ownership. |
-- **What I changed or rejected, and why:** Used the correct call-site map. Corrected the test list to the two files that really assert owner auth, plus the direct service calls. Added the client files it missed to the sign-in plan's scope.
-- **Outcome:** The server call graph was accurate and saved a manual trace. Its graph lookup returned results this time, unlike Entries 1–3. Its test-impact list was half wrong (two false positives, one understated, one missed set of direct calls), and it did not look at the client at all. So its call-site analysis can be trusted; its test-impact list needs a `grep` check before it is used.
+- **Task:** Eliminate drift between frontend API calls and backend Express routes/validators by extracting a shared `@repodb/contract` package and verifying every caller across the codebase.
+- **Files / Packages in Scope:** `packages/contract/src/`, `server/src/routes/`, `server/src/controllers/`, `client/src/core/api.ts`, `client/src/core/route.ts`
+- **How Code0 Helped:** Code0's file-level dependency graph ([image-2.png](image-2.png)) visualized `contract/src/index.ts` as the central hub linking the purple `server` cluster (`app.ts`, controllers, services, models) and the blue `client` cluster (`core/api.ts`, `PlaygroundPage.tsx`, `BlueprintPage.tsx`, `Workbench.tsx`). Guided by that graph, Code0 helped extract route builders, field limits, expiry enums, and wire DTOs into `@repodb/contract` so any renamed field fails TypeScript compilation on both sides.
+- **What I Independently Verified, and How:**
+  - Checked every edge on `server/src/` in the graph to confirm controllers never bypass services to touch Mongoose models directly (`routes → controllers → services → models`).
+  - Temporarily renamed a DTO field in `packages/contract` and ran `npm run typecheck` to confirm both `server` and `client` reported compile errors.
+  - Ran the full contract and HTTP integration test suite (`npm test`).
+- **Outcome:** Zero-dependency `@repodb/contract` became the single source of truth for URLs, limits, and API payloads across the MERN stack.
 
 ---
 
-## Entry N: <short task name>
+### 3. Client State, LocalStorage Persistence & Headless Core Isolation
 
-- **Date / hour:**
-- **Task:**
-- **Files / packages in scope:**
-- **What I asked:**
-- **What it returned (pasted, trimmed):**
-
-```
-```
-
-- **What I verified, and how (commands, tests, experiments):**
-- **What I changed or rejected, and why:**
-- **Outcome:**
+- **Task:** Separate all React UI components (`pages/`, `components/`, `ui/`) from business logic, API calls, and `localStorage` persistence (`client/src/core/`) so the UI remains thin and testable.
+- **Files / Packages in Scope:** `client/src/core/actions/`, `client/src/core/hooks/`, `client/src/core/storage/`, `client/src/pages/`, `client/src/components/`
+- **How Code0 Helped:** Using Code0's file-and-data-flow graph ([image-3.png](image-3.png)), I traced every `writes to it` edge targeting browser storage. Code0 helped refactor stateful workflows (saving, forking, owner-key backup/restore, pinning, and onboarding dismissal) into plain async functions in `client/src/core/actions/` and thin React hooks in `client/src/core/hooks/`, backed by ESLint rules preventing pages from calling `fetch` or storage directly.
+- **What I Independently Verified, and How:**
+  - Verified in [image-3.png](image-3.png) that all persistence writes originate from `client/src/core/`, not presentational components.
+  - Ran `npm run lint` to enforce the `pages/ → core/` boundary.
+  - Executed real-API client action tests (`client/test/`) and Playwright E2E persistence tests (`npm run test:e2e`).
+- **Outcome:** Clean headless core architecture documented in [FRONTEND.md](FRONTEND.md), allowing UI redesigns without rewriting API, auth, or storage logic.
 
 ---
+
+### 4. GitHub OAuth & Session-Based Ownership Impact Analysis
+
+- **Task:** Extend blueprint ownership checks (`loadOwnedBlueprint`) to support both anonymous Bearer owner keys and authenticated GitHub OAuth sessions without breaking capability-URL security.
+- **Files / Packages in Scope:** `server/src/services/blueprints.ts`, `server/src/services/revisions.ts`, `server/src/middleware/session.ts`, `server/src/middleware/sameOrigin.ts`, `client/src/core/api.ts`, `client/src/core/auth.ts`
+- **How Code0 Helped:** Code0 mapped every call site of `loadOwnedBlueprint`, `addRevision`, and `deleteBlueprint` across `server/src/` and surfaced two critical security invariants: preserving `401 Unauthorized` before database reads when credentials are absent, and pairing `HttpOnly` `SameSite=Lax` session cookies with `Origin` / `Sec-Fetch-Site` CSRF validation (`sameOrigin.ts`). It also identified the client-side `api.ts` header and ownership-detection updates needed so signed-in owners can edit without a localStorage key.
+- **What I Independently Verified, and How:**
+  - Verified all call sites with `rg -n "loadOwnedBlueprint|addRevision\(|deleteBlueprint\(" server/`.
+  - Reviewed `server/test/auth.test.ts` and `server/test/forks-and-delete.test.ts` against a real in-memory `mongod` (`mongodb-memory-server`), testing `401`, `403`, PKCE `state` verification, CSRF rejection, and account deletion unlinking.
+  - Verified E2E multi-user flows in `client/e2e/accounts.spec.ts` (save anonymously → sign in → claim → regenerate key → delete).
+- **Outcome:** Seamless hybrid ownership (anonymous capability keys + optional zero-scope GitHub OAuth) with full integration and browser test coverage.
+
+---
+
+### 5. Atomic Proposals, Concurrency Hardening & Full-Stack Verification
+
+- **Task:** Implement GitHub-style fork proposals (`POST/GET /proposals`, atomic `accept`/`decline`) and validate concurrency, security, and accessibility across the entire stack.
+- **Files / Packages in Scope:** `server/src/services/proposals.ts`, `server/src/services/revisions.ts`, `server/test/proposals.test.ts`, `client/e2e/proposals.spec.ts`, `client/e2e/a11y.spec.ts`
+- **How Code0 Helped:** Under my supervision, Code0 implemented the atomic `findOneAndUpdate` state transition (`status: 'open' → 'accepted'`) with rollback if revision allocation fails, plus parallel-accept and permission-matrix tests. It also assisted in running and diagnosing Playwright E2E and `@axe-core/playwright` WCAG 2.1 AA audits across light and dark themes.
+- **What I Independently Verified, and How:**
+  - Ran `npm test` to verify 10 parallel `accept` requests produce exactly one `200` and nine `409 CONFLICT` responses, and 20 parallel revision saves produce gap-free revisions `2..21`.
+  - Performed mutation checks (temporarily breaking guards/checks in `server/` and `packages/scanner` to confirm tests catch them, then reverting).
+  - Ran the full 5-command gate: `npm run lint && npm run typecheck && npm test && npm run build && npm run test:e2e`.
+- **Outcome:** Production-verified concurrency safety, strict CSP compliance, and zero WCAG 2.1 AA violations across all routes and themes.

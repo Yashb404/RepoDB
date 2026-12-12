@@ -28,7 +28,7 @@ export function CompareTab({ slug, base, head }: { slug: string; base: number | 
   const options = compare.revisions.map((r) => (
     <option key={r.rev} value={r.rev}>
       rev {r.rev}
-      {r.message ? ` — ${r.message}` : ''}
+      {r.message ? `: ${r.message}` : ''}
     </option>
   ));
 

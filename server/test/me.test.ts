@@ -191,7 +191,7 @@ describe('GET /api/me/proposals', () => {
     ).body as { number: number };
     await alice.post(`/api/blueprints/${parent.slug}/proposals/${pAccepted.number}/accept`).set('Origin', ORIGIN);
 
-    // Bob's own blueprint gets a proposal from Alice — must NOT show up for Alice.
+    // Bob's own blueprint gets a proposal from Alice; must NOT show up for Alice.
     const aliceForkOfBob = (await alice.post(`/api/blueprints/${bobsBp.slug}/forks`).set('Origin', ORIGIN).send({})).body as {
       slug: string;
     };

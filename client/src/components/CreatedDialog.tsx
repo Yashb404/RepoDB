@@ -42,7 +42,7 @@ export function CreatedDialog({
             <CopyField value={url} label="1. Share link" onCopy={() => toast('Link copied', { tone: 'ok' })} />
             <div className="space-y-2">
               <p className="text-[13px] text-warn">
-                2. Your owner key — this is the only way to edit or delete this blueprint. It&apos;s shown once and we can&apos;t recover it.
+                2. Your owner key: this is the only way to edit or delete this blueprint. It&apos;s shown once and we can&apos;t recover it.
               </p>
               <SecretField value={ownerToken} label="Owner key" defaultRevealed onCopy={() => toast('Owner key copied', { tone: 'ok' })} />
               <p className="text-xs text-fg-subtle">Also saved in this browser&apos;s localStorage.</p>

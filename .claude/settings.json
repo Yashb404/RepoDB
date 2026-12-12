@@ -1,9 +1,0 @@
-{
-  "enabledPlugins": {
-    "taste-skill@taste-skill": true,
-    "design@anthropic-plugin-directory": true,
-    "frontend-design@anthropic-plugin-directory": true,
-    "humanizer-blader@anthropic-plugin-directory": true,
-    "feature-dev@anthropic-plugin-directory": true
-  }
-}
