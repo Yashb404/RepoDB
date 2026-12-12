@@ -9,9 +9,9 @@ All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`
 | Path | Builder | Purpose |
 |---|---|---|
 | `/` | `landingPath` | Public landing page. Must **not** load PGlite or the Web Worker. |
-| `/how-it-works` | `howItWorksPath` | Public page: the six-step flow and what runs where. Must **not** load PGlite or the Web Worker. |
+| `/how-it-works` | `howItWorksPath` | Public eight-step tutorial, FAQ, and architecture overview. Must **not** load PGlite or the Web Worker. |
 | `/security` | `securityPath` | Public page: what the server stores, owner keys, scanner, expiry, CSP. Must **not** load PGlite or the Web Worker. |
-| `/new` (`?preset=<id>`) | `playgroundPath(preset?)` | Scratch SQL workspace with presets. |
+| `/new` (`?preset=<id>`) | `playgroundPath(preset?)` | Bare `/new` shows the start screen; preset URLs and the Blank database choice open the SQL workspace. |
 | `/local` (`#v1.<payload>`) | `localPath` | Decodes a local-only link from the URL `#fragment`; never uploads or auto-runs SQL. |
 | `/b/:slug` (`?rev=N`) | `blueprintPath(slug, rev, 'sql')` | Blueprint SQL tab (view/run, owner save revision, fork). |
 | `/b/:slug/history` | `blueprintPath(slug, undefined, 'history')` | Revision commit list. |
@@ -21,9 +21,9 @@ All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`
 | `/b/:slug/settings` | `blueprintPath(slug, undefined, 'settings')` | Owner-only settings (sharing, key regen, claim, attribution, delete). |
 | `/me` | `dashboardPath` | User dashboard merging account blueprints and browser-key lookups (`useDashboard`), plus signed-in **Recent activity**. |
 | `/me/proposals` | `myProposalsPath` | Signed-in inbox of open proposals grouped across all blueprints owned by the caller. |
-| `/settings` | `accountPath` | Account profile when signed in plus `"This browser"` local owner-key management, JSON backup/restore, preferences, and browser reset (accessible when signed out without redirecting). |
+| `/settings` | `accountPath` | Account profile when signed in plus Guest session owner-key management, JSON backup/restore, preferences, and browser reset (accessible when signed out without redirecting). |
 
-- After GitHub OAuth sign-in, the server redirects to any path matching `RETURN_TO_PATTERN` (from `@repodb/contract`).
+- After GitHub OAuth sign-in, the server redirects to any path matching `RETURN_TO_PATTERN` (from `@repodb/contract`), including valid `/new?preset=...` playground links.
 - On OAuth failure, the server redirects to `/?auth_error=<denied|state|github>` (`AUTH_ERROR_CODES`). Strip `auth_error` with `history.replaceState` after displaying the banner.
 
 ## 2. How auth works from the browser
@@ -37,6 +37,7 @@ All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`
 ## 3. The headless core API (`client/src/core/`)
 
 ### Hooks (`client/src/core/hooks/`)
+- `useWelcome()` — Shows the one-time app-page tutorial prompt until dismissed or opened; persists `repodb:welcome-seen:v1` in localStorage.
 - `useAuth()` — Returns `{ loading, enabled, user }`; loads `/api/auth/me` once at startup.
 - `useLinkNotice()` — Returns `{ show, pendingCount, dismiss }` for unlinked localStorage blueprints when signed in.
 - `useBlueprint(slug, rev)` — Loads a blueprint, tracks dirty SQL state, ownership (`localKey || ownedByYou`), busy state, `ApiError`, and exposes `actions`: `saveRevision`, `fork`, `remove`, `linkToAccount`, `regenerateKey`, `forgetLocalKey`, `setAttribution`.
@@ -56,6 +57,12 @@ All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`
 - `useAccount()` — Returns `{ enabled, loading, user, count, busy, error, signOut, deleteAccount, refreshAuth }`.
 - `useEngine()` (`core/runner/useEngine.ts`) — Manages the PGlite Web Worker lifecycle, spare worker warm-up, `run` (including pre-query `Catalog`), `history` (`useRunHistory`), and `stop`.
 - `useRunHistory()` (`core/hooks/useRunHistory.ts`) — Keeps up to 10 recent runs in memory (`MAX_RUN_HISTORY`) with status, row count, and timing.
+
+### Playground and sidebar data
+
+- The playground start screen is rendered when `/new` has no preset or staged SQL import. `useDashboard()` supplies up to three recent blueprint cards; examples are sourced from `core/presets.ts`.
+- The sidebar's "Your blueprints" list uses `useDashboard()` (account blueprints merged with browser-key lookups), `usePins()` for pinned-first ordering, and `useRecent()` for other users' blueprints under "Recently viewed". The search field filters title and slug locally.
+- The editor workspace is mounted behind `WorkspaceShell`; pages render state and callbacks, while `useEngine()` and the core hooks own execution and persistence.
 
 ### Plain async actions (`client/src/core/actions/`)
 Every action takes `ctx: { api: ApiClient, storage?: StorageLike }` plus arguments, has no React dependency, and returns data or throws `ApiError`:

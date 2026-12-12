@@ -4,8 +4,8 @@ test('encodes SQL into #fragment, decodes in a fresh context without auto-runnin
   page,
   browser,
 }) => {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
 
   const schemaSql = 'CREATE TABLE secret_local_marker (v text);';
   const seedSql = "INSERT INTO secret_local_marker VALUES ('local-only-proof-xyz');";
@@ -18,7 +18,8 @@ test('encodes SQL into #fragment, decodes in a fresh context without auto-runnin
   await page.getByRole('tab', { name: 'query.sql' }).click();
   await page.getByLabel('Query SQL').fill(querySql);
 
-  await page.getByRole('button', { name: 'Copy local-only link' }).click();
+  await page.getByRole('button', { name: 'SQL file actions' }).click();
+  await page.getByRole('menuitem', { name: 'Copy local-only link' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
 
@@ -30,6 +31,7 @@ test('encodes SQL into #fragment, decodes in a fresh context without auto-runnin
   const payload = url.hash.slice(1);
 
   const freshContext = await browser.newContext();
+  await freshContext.addInitScript(() => localStorage.setItem('repodb:welcome-seen:v1', '1'));
   const freshPage = await freshContext.newPage();
   const requests: { url: string; method: string; postData: string | null }[] = [];
   freshPage.on('request', (req) => {
@@ -41,7 +43,7 @@ test('encodes SQL into #fragment, decodes in a fresh context without auto-runnin
     await expect(
       freshPage.getByText('Opened from a local-only link. Nothing about it is stored on a server. Review the SQL before running it.'),
     ).toBeVisible();
-    await expect(freshPage.getByText(/● Postgres \d+/)).toBeVisible();
+    await expect(freshPage.getByText(/Postgres \d+/).first()).toBeVisible();
 
     await freshPage.getByRole('tab', { name: 'schema.sql' }).click();
     await expect(freshPage.getByLabel('Schema SQL')).toContainText(schemaSql);

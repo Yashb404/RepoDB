@@ -18,6 +18,7 @@ describe('isSafeReturnPath', () => {
     expect(isSafeReturnPath('/me')).toBe(true);
     expect(isSafeReturnPath('/settings')).toBe(true);
     expect(isSafeReturnPath('/new')).toBe(true);
+    expect(isSafeReturnPath('/new?preset=jsonb-filter')).toBe(true);
     expect(isSafeReturnPath(`/b/${slug}`)).toBe(true);
     expect(isSafeReturnPath(`/b/${slug}?rev=3`)).toBe(true);
     expect(isSafeReturnPath(`/b/${slug}/history`)).toBe(true);
@@ -35,6 +36,8 @@ describe('isSafeReturnPath', () => {
     expect(isSafeReturnPath('/%2F%2Fevil.com')).toBe(false);
     expect(isSafeReturnPath(`/b/${slug}?rev=0`)).toBe(false);
     expect(isSafeReturnPath(`/b/${slug}?rev=1&x=y`)).toBe(false);
+    expect(isSafeReturnPath('/new?preset=../external')).toBe(false);
+    expect(isSafeReturnPath('/new?preset=jsonb-filter&next=/')).toBe(false);
     expect(isSafeReturnPath('')).toBe(false);
     expect(isSafeReturnPath('/' + 'a'.repeat(2000))).toBe(false);
   });

@@ -14,7 +14,10 @@ async function expectNoViolations(page: Page, label: string) {
 
 async function runA11yAudit(browser: Browser, theme: 'dark' | 'light') {
   const ctx = await browser.newContext();
-  await ctx.addInitScript((t) => window.localStorage.setItem('repodb:theme:v1', t), theme);
+  await ctx.addInitScript((t) => {
+    window.localStorage.setItem('repodb:theme:v1', t);
+    window.localStorage.setItem('repodb:welcome-seen:v1', '1');
+  }, theme);
   const page = await ctx.newPage();
 
   // 1. Public pages
@@ -33,7 +36,11 @@ async function runA11yAudit(browser: Browser, theme: 'dark' | 'light') {
 
   // 2. Playground (sign in first so we also audit /me, /settings, blueprint tabs, proposals)
   await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New database' })).toBeVisible();
+  await expectNoViolations(page, `${theme}: /new (start screen)`);
+
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
   await page.getByRole('button', { name: /^▶ Run/ }).click();
   await expect(page.getByRole('table').first()).toBeVisible();
   await expectNoViolations(page, `${theme}: /new (after run)`);
@@ -112,12 +119,15 @@ async function runA11yAudit(browser: Browser, theme: 'dark' | 'light') {
 
   await ctx.close();
 
-  // Signed-out /settings ("This browser")
+  // Signed-out /settings ("Guest session")
   const anonCtx = await browser.newContext();
-  await anonCtx.addInitScript((t) => window.localStorage.setItem('repodb:theme:v1', t), theme);
+  await anonCtx.addInitScript((t) => {
+    window.localStorage.setItem('repodb:theme:v1', t);
+    window.localStorage.setItem('repodb:welcome-seen:v1', '1');
+  }, theme);
   const anonPage = await anonCtx.newPage();
   await anonPage.goto('/settings');
-  await expect(anonPage.getByRole('heading', { level: 1, name: 'This browser' })).toBeVisible();
+  await expect(anonPage.getByRole('heading', { level: 1, name: 'Guest session' })).toBeVisible();
   await expectNoViolations(anonPage, `${theme}: /settings (signed out)`);
   await anonCtx.close();
 }
@@ -136,8 +146,8 @@ test('menus and mobile navigation drawer return focus on Escape and keyboard nav
   // Desktop menu focus return
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
 
   const fileBtn = page.getByRole('button', { name: 'SQL file actions' });
   await fileBtn.focus();
@@ -150,7 +160,7 @@ test('menus and mobile navigation drawer return focus on Escape and keyboard nav
   // Mobile drawer traps and returns focus
   const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const mob = await mobCtx.newPage();
-  await mob.goto('/new');
+  await mob.goto('/new?preset=jsonb-filter');
   const navBtn = mob.getByRole('button', { name: 'Open navigation' });
   await navBtn.focus();
   await mob.keyboard.press('Enter');

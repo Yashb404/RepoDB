@@ -44,10 +44,7 @@ export function ProposalsInboxPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-fg">Proposals</h1>
-          <p className="mt-1 text-[13px] text-fg-muted">Open change proposals waiting on your blueprints.</p>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">Proposals</h1>
         <Badge tone={items.length > 0 ? 'accent' : 'neutral'}>{items.length} open</Badge>
       </div>
 

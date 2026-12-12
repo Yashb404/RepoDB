@@ -20,6 +20,7 @@ describe('contract routes', () => {
       myProposalsPath,
       accountPath,
       playgroundPath(),
+      playgroundPath('jsonb-filter'),
       blueprintPath(slug),
       blueprintPath(slug, { tab: 'sql' }),
       blueprintPath(slug, { tab: 'history' }),

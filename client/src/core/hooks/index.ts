@@ -18,3 +18,4 @@ export * from './usePins';
 export * from './useTheme';
 export * from './useToasts';
 export * from './usePersistentNumber';
+export * from './useWelcome';

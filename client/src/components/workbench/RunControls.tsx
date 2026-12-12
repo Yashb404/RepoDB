@@ -36,7 +36,7 @@ export function RunButton({ run, disabled, onRun, onStop }: { run: RunState; dis
 /** Idle hint, live elapsed time, or the phase timings of the last run. */
 export function RunStatus({ run }: { run: RunState }) {
   if (run.state === 'running') return <Elapsed since={run.startedAt} />;
-  if (run.state === 'idle') return <span>Fresh database every run</span>;
+  if (run.state === 'idle') return null;
   const { result } = run;
   if ('cancelled' in result) return <span>Stopped</span>;
   return <TimingLine timings={result.timings} />;

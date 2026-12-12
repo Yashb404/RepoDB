@@ -1,5 +1,6 @@
 import { LOOKUP_MAX_SLUGS, type ActivityEvent, type BlueprintSummary } from '@repodb/contract';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { forkBlueprint } from '../actions';
 import { api, ApiError } from '../api';
 import {
   computeDashboardStats,
@@ -17,13 +18,20 @@ function chunk<T>(arr: readonly T[], size: number): T[][] {
   return out;
 }
 
-export function useDashboard() {
+export function useDashboard(options: { includeActivity?: boolean; refreshKey?: unknown } = {}) {
+  const { includeActivity = true, refreshKey } = options;
   const mine = useMyBlueprints();
   const [localEntries, setLocalEntries] = useState(() => listOwned());
   const [lookupResult, setLookupResult] = useState<{ key: string; items: BlueprintSummary[] } | null>(null);
   const [lookupError, setLookupError] = useState<ApiError | null>(null);
   const [activity, setActivity] = useState<ActivityEvent[]>([]);
   const [now] = useState(() => Date.now());
+
+  useEffect(() => {
+    const sync = () => setLocalEntries(listOwned());
+    const id = window.setTimeout(sync, 0);
+    return () => window.clearTimeout(id);
+  }, [refreshKey]);
 
   const localSlugs = useMemo(() => localEntries.map((e) => e.slug), [localEntries]);
   const slugsKey = localSlugs.join(',');
@@ -57,7 +65,7 @@ export function useDashboard() {
   }, [fetchLookup, localSlugs, slugsKey]);
 
   useEffect(() => {
-    if (!mine.user) return;
+    if (!includeActivity || !mine.user) return;
     let live = true;
     api.myActivity().then(
       (events) => {
@@ -70,7 +78,7 @@ export function useDashboard() {
     return () => {
       live = false;
     };
-  }, [mine.user, mine.serverList]);
+  }, [includeActivity, mine.user, mine.serverList]);
 
   const lookupReady = localSlugs.length === 0 || (lookupResult?.key === slugsKey && (!mine.user || mine.serverList !== null));
 
@@ -126,6 +134,18 @@ export function useDashboard() {
     toast(`Forgot ${count} unavailable key${count === 1 ? '' : 's'}`, { tone: 'info' });
   };
 
+  const forkItem = async (bp: DashboardItem): Promise<string | null> => {
+    try {
+      const created = await forkBlueprint({ api }, bp.slug, bp.latestRev, '7d', bp.title);
+      setLocalEntries(listOwned());
+      toast('Forked blueprint', { tone: 'ok' });
+      return created.slug;
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'Could not fork blueprint', { tone: 'error' });
+      return null;
+    }
+  };
+
   return {
     enabled: mine.enabled,
     authLoading: mine.authLoading,
@@ -146,6 +166,7 @@ export function useDashboard() {
     now,
     linkAll,
     remove,
+    forkItem,
     forgetStale,
     reload: mine.reload,
   };

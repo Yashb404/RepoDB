@@ -41,26 +41,67 @@ async function main() {
   try {
     for (const theme of ['dark', 'light'] as const) {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-      await ctx.addInitScript((t) => localStorage.setItem('repodb:theme:v1', t), theme);
+      await ctx.addInitScript((t) => {
+        localStorage.setItem('repodb:theme:v1', t);
+        localStorage.setItem('repodb:welcome-seen:v1', '1');
+      }, theme);
       const p = await ctx.newPage();
       const shot = (name: string, fullPage = false) => p.screenshot({ path: path.join(OUT, `${theme}-${name}.png`), fullPage });
+      const responsiveShots = async (name: string) => {
+        for (const width of [1024, 768, 390]) {
+          await p.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+          const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          if (overflow > 0) throw new Error(`${name} overflows horizontally at ${width}px by ${overflow}px`);
+          await shot(`${name}-${width}`);
+        }
+        await p.setViewportSize({ width: 1440, height: 900 });
+      };
 
       await p.goto(WEB + '/');
       await p.waitForTimeout(800);
       await shot('landing');
+      await responsiveShots('landing');
+
+      await p.goto(WEB + '/how-it-works');
+      await p.getByRole('heading', { name: 'Your first blueprint in 2 minutes' }).waitFor();
+      await shot('how-it-works');
+      await responsiveShots('how-it-works');
+
+      await p.goto(WEB + '/security');
+      await p.getByRole('heading', { name: 'Security and privacy' }).waitFor();
+      await shot('security');
+      await responsiveShots('security');
+
+      await p.goto(WEB + '/new');
+      await p.getByRole('heading', { name: 'New database' }).waitFor();
+      await shot('playground-start');
+      await responsiveShots('playground-start');
+      await p.getByRole('button', { name: /Blank database/ }).click();
+      await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
+      await shot('playground-blank');
+
+      await p.goto(WEB + '/new?preset=jsonb-filter');
+      await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
+      await run(p);
+      await shot('playground-inspector');
+      await p.getByRole('button', { name: 'Close inspector' }).click();
+      await p.setViewportSize({ width: 1024, height: 768 });
+      await shot('playground-1024');
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.getByRole('button', { name: /^▶ Run/ }).click();
+      await p.getByRole('table').first().waitFor();
+      await shot('playground-phone');
+      await p.setViewportSize({ width: 1440, height: 900 });
+
       if (theme === 'light') {
         await ctx.close();
-        continue; // one light shot of the landing and the blueprint is enough to show the theme
+        continue;
       }
       await p.goto(WEB + '/how-it-works');
-      await p.waitForTimeout(600);
-      await shot('how-it-works');
       await p.goto(WEB + '/security');
-      await p.waitForTimeout(600);
-      await shot('security');
 
       // Playground: a preset, then the EXPLAIN ANALYZE plan, then a Postgres error with its line.
-      await p.goto(WEB + '/new');
+      await p.goto(WEB + '/new?preset=jsonb-filter');
       await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
       await run(p);
       await p.getByRole('region', { name: 'Tables' }).getByRole('button', { name: /products/ }).waitFor();
@@ -79,7 +120,7 @@ async function main() {
       await shot('explain-analyze');
 
       // Save, then the blueprint, its history, a revision compare and the settings tab.
-      await p.goto(WEB + '/new');
+      await p.goto(WEB + '/new?preset=jsonb-filter');
       await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
       await p.getByRole('button', { name: 'Save & share' }).click();
       await p.getByRole('dialog').getByLabel('Title').fill('Orders demo');
@@ -122,13 +163,13 @@ async function main() {
       await p.waitForTimeout(1000);
       await shot('proposal');
 
-      // Signed-out dashboard and local profile ("This browser") screenshots before signing in.
+      // Signed-out dashboard and Guest session screenshots before signing in.
       await p.goto(WEB + '/me');
       await p.getByRole('heading', { name: 'Your workspace' }).waitFor();
       await p.waitForTimeout(500);
       await shot('dashboard-signed-out');
       await p.goto(WEB + '/settings');
-      await p.getByRole('heading', { level: 1, name: 'This browser' }).waitFor();
+      await p.getByRole('heading', { level: 1, name: 'Guest session' }).waitFor();
       await p.waitForTimeout(500);
       await shot('this-browser', true);
 
@@ -141,6 +182,7 @@ async function main() {
       await p.getByRole('button', { name: 'Link all to my account' }).click();
 
       const bobCtx = await browser.newContext();
+      await bobCtx.addInitScript(() => localStorage.setItem('repodb:welcome-seen:v1', '1'));
       const bobPage = await bobCtx.newPage();
       await bobPage.goto(WEB + '/new');
       await bobPage.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
@@ -171,6 +213,9 @@ async function main() {
       await p.waitForTimeout(600);
       await shot('landing-phone');
       await p.goto(WEB + '/new');
+      await p.getByRole('heading', { name: 'New database' }).waitFor();
+      await shot('playground-start-phone');
+      await p.goto(WEB + '/new?preset=jsonb-filter');
       await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
       await run(p);
       await shot('playground-phone');
@@ -178,9 +223,12 @@ async function main() {
     }
     // The light blueprint view, from a fresh light context opening the same kind of page.
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await ctx.addInitScript(() => localStorage.setItem('repodb:theme:v1', 'light'));
+    await ctx.addInitScript(() => {
+      localStorage.setItem('repodb:theme:v1', 'light');
+      localStorage.setItem('repodb:welcome-seen:v1', '1');
+    });
     const p = await ctx.newPage();
-    await p.goto(WEB + '/new');
+    await p.goto(WEB + '/new?preset=jsonb-filter');
     await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
     await run(p);
     await p.screenshot({ path: path.join(OUT, 'light-playground.png') });

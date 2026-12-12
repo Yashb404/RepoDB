@@ -16,14 +16,19 @@ async function setQuery(page: Page, sql: string) {
 
 const runButton = (page: Page) => page.getByRole('button', { name: /^▶ Run/ });
 
+async function pickExample(page: Page, name: RegExp) {
+  await page.getByRole('button', { name: 'Examples' }).click();
+  await page.getByRole('menuitem', { name }).click();
+}
+
 test.beforeEach(async ({ page }) => {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible(); // engine booted in its worker
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible(); // engine booted in its worker
 });
 
 test('runs a preset in real Postgres inside the tab', async ({ page }) => {
   const errors = trackErrors(page);
-  await page.getByRole('button', { name: /Window-function ranking/ }).click();
+  await pickExample(page, /Window-function ranking/);
   await runButton(page).click();
 
   const table = page.getByRole('table');
@@ -35,7 +40,7 @@ test('runs a preset in real Postgres inside the tab', async ({ page }) => {
 });
 
 test('EXPLAIN ANALYZE preset shows both plans', async ({ page }) => {
-  await page.getByRole('button', { name: /Index vs sequential scan/ }).click();
+  await pickExample(page, /Index vs sequential scan/);
   await runButton(page).click();
   await expect(page.getByText(/Seq Scan on events/)).toBeVisible();
   await expect(page.getByText(/events_user_id_idx/).first()).toBeVisible();
@@ -53,7 +58,7 @@ test('Stop kills a runaway query and the next run starts clean', async ({ page }
   await setQuery(page, 'with recursive r(n) as (select 1 union all select n + 1 from r) select count(*) from r;');
   await runButton(page).click();
   await page.getByRole('button', { name: /Stop/ }).click();
-  await expect(page.getByText(/^Stopped\./)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Results' }).getByText(/^Stopped\./)).toBeVisible();
 
   await setQuery(page, "select 'fresh' as state;");
   await runButton(page).click();
@@ -102,7 +107,7 @@ test('results are not mid-animation when they appear', async ({ page }) => {
 
 test('loading an example over edited SQL offers Undo and restores it', async ({ page }) => {
   await setQuery(page, 'select 1 as mine;');
-  await page.getByRole('button', { name: /Window-function ranking/ }).click();
+  await pickExample(page, /Window-function ranking/);
   await expect(page.getByRole('status')).toContainText('Window-function ranking');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByLabel('Query SQL')).toContainText('select 1 as mine;');
@@ -110,6 +115,73 @@ test('loading an example over edited SQL offers Undo and restores it', async ({ 
 });
 
 test('loading an example over an untouched example needs no Undo', async ({ page }) => {
-  await page.getByRole('button', { name: /Window-function ranking/ }).click();
+  await pickExample(page, /Window-function ranking/);
   await expect(page.getByRole('status')).toHaveCount(0);
+});
+
+test('start screen shows 4 choices, opens Blank database, and expands preset cards', async ({ page }) => {
+  await page.goto('/new');
+  await expect(page.getByRole('heading', { name: 'New database' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Blank database/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Start from an example/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Import a \.sql file/ })).toBeVisible();
+  await expect(page.getByLabel('Open a share link')).toBeVisible();
+
+  await page.getByRole('button', { name: /Start from an example/ }).click();
+  await page.getByRole('button', { name: /JSONB filtering/ }).click();
+  await expect(page).toHaveURL(/\/new\?preset=jsonb-filter$/);
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
+
+  await page.goto('/new');
+  await page.getByRole('button', { name: /Blank database/ }).click();
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
+  await expect(page.getByLabel('Query SQL')).toContainText('-- 3. Query your data');
+});
+
+test('inline title rename pre-fills Save dialog and status bar warns above 80% of file limit', async ({ page }) => {
+  await page.goto('/new');
+  await page.getByRole('button', { name: /Blank database/ }).click();
+  await expect(page.getByRole('button', { name: /Untitled database/ })).toBeVisible();
+  await page.getByRole('button', { name: /Untitled database/ }).click();
+  const titleInput = page.getByLabel('Database title');
+  await titleInput.fill('Renamed Query');
+  await titleInput.press('Enter');
+
+  await page.getByRole('button', { name: 'Save & share' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Title')).toHaveValue('Renamed Query');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  const bigSql = 'SELECT 1;\n' + 'x'.repeat(13 * 1024);
+  await setQuery(page, bigSql);
+  const status = page.getByLabel('Workspace status');
+  await expect(status).toContainText(/query\.sql .* \/ 16 KB/);
+  await expect(status.locator('.text-warn')).toBeVisible();
+});
+
+test('Inspector is open at 1440px and collapsed by default at 1024px', async ({ browser }) => {
+  const wideCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const wide = await wideCtx.newPage();
+  await wide.goto('/new?preset=jsonb-filter');
+  await expect(wide.getByText(/Postgres \d+/).first()).toBeVisible();
+  await expect(wide.getByRole('tab', { name: 'Run' })).toBeVisible();
+  await wideCtx.close();
+
+  const laptopCtx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  const laptop = await laptopCtx.newPage();
+  await laptop.goto('/new?preset=jsonb-filter');
+  await expect(laptop.getByText(/Postgres \d+/).first()).toBeVisible();
+  await expect(laptop.getByRole('button', { name: 'Open inspector' })).toBeVisible();
+  await expect(laptop.getByRole('tab', { name: 'Run' })).toBeHidden();
+  await laptopCtx.close();
+});
+
+test('phone 390px floating Run button switches to Results tab', async ({ browser }) => {
+  const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const mob = await mobCtx.newPage();
+  await mob.goto('/new?preset=jsonb-filter');
+  await expect(mob.getByText(/Postgres \d+/).first()).toBeVisible();
+  await mob.getByRole('button', { name: /^▶ Run/ }).click();
+  await expect(mob.getByRole('table').first()).toBeVisible();
+  await mobCtx.close();
 });

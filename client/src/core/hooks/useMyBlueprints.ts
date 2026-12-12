@@ -6,6 +6,8 @@ import { useAuth } from '../auth';
 import { listOwned } from '../ownership';
 import { toast } from '../toast';
 
+const BLUEPRINTS_CHANGED_EVENT = 'repodb:blueprints-changed';
+
 export function useMyBlueprints() {
   const { enabled, loading: authLoading, user } = useAuth();
   const [serverList, setServerList] = useState<MyBlueprint[] | null>(null);
@@ -45,6 +47,13 @@ export function useMyBlueprints() {
     };
   }, [user]);
 
+  useEffect(() => {
+    if (!user) return;
+    const refresh = () => void reload();
+    window.addEventListener(BLUEPRINTS_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(BLUEPRINTS_CHANGED_EVENT, refresh);
+  }, [user, reload]);
+
   const unlinked = useMemo(() => {
     if (!user || !serverList) return [];
     const serverSlugs = new Set(serverList.map((b) => b.slug));
@@ -73,7 +82,7 @@ export function useMyBlueprints() {
       await deleteBlueprint({ api }, slug, true);
       setServerList((prev) => (prev ? prev.filter((b) => b.slug !== slug) : prev));
       setLocalEntries(listOwned());
-      await reload();
+      window.dispatchEvent(new Event(BLUEPRINTS_CHANGED_EVENT));
       setError(null);
       return true;
     } catch (err) {

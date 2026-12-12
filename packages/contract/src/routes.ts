@@ -6,7 +6,7 @@ export function authErrorRedirect(code: AuthErrorCode): string {
 }
 
 export const RETURN_TO_PATTERN =
-  /^\/(?:me(?:\/proposals)?|settings|new|b\/[A-Za-z0-9_-]{21}(?:\/(?:history|settings)(?:\?rev=[1-9]\d{0,2})?|\/compare(?:\?(?:base=[1-9]\d{0,2}(?:&head=[1-9]\d{0,2})?|head=[1-9]\d{0,2}))?|\/proposals(?:\/[1-9]\d{0,2})?|(?:\?rev=[1-9]\d{0,2}))?)?$/;
+  /^\/(?:me(?:\/proposals)?|settings|new(?:\?preset=[a-z0-9-]{1,64})?|b\/[A-Za-z0-9_-]{21}(?:\/(?:history|settings)(?:\?rev=[1-9]\d{0,2})?|\/compare(?:\?(?:base=[1-9]\d{0,2}(?:&head=[1-9]\d{0,2})?|head=[1-9]\d{0,2}))?|\/proposals(?:\/[1-9]\d{0,2})?|(?:\?rev=[1-9]\d{0,2}))?)?$/;
 
 export type BlueprintTab = 'sql' | 'history' | 'compare' | 'proposals' | 'settings';
 

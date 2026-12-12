@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 test('propose, review diff, accept, moved-on warning + decline, and stranger isolation', async ({ page, browser }) => {
   // 1. User A saves a blueprint
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Save & share' }).click();
   const saveDialog = page.getByRole('dialog');
   await saveDialog.getByLabel('Title').fill('Parent Repo');

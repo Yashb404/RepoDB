@@ -1,16 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function signInAs(page: Page, login: 'alice' | 'bob') {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
   await page.getByRole('link', { name: 'Sign in with GitHub' }).click();
   await page.getByRole('link', { name: `Continue as ${login}` }).click();
   await expect(page.getByRole('button', { name: new RegExp(`@${login}`) })).toBeVisible();
 }
 
 async function saveOnNew(page: Page, title: string): Promise<string> {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Save & share' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Title').fill(title);
@@ -59,7 +59,7 @@ test('open-proposals inbox shows count pill and Needs your review card linking t
 });
 
 test('row actions menu deletes a blueprint and its link returns not found', async ({ page }) => {
-  await signInAs(page, 'alice');
+  await signInAs(page, 'bob');
   const url = await saveOnNew(page, 'Menu Delete Me');
   await page.getByRole('button', { name: 'Done' }).click();
 
@@ -93,7 +93,7 @@ test('pinning the second blueprint puts it first and persists across reload', as
   await expect(rows.nth(0)).toContainText('Second BP');
   await expect(section.getByRole('link', { name: 'First BP', exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Pin First BP' }).click();
+  await section.getByRole('button', { name: 'Pin First BP' }).click();
   await expect(rows.nth(0)).toContainText('First BP');
   await expect(section.getByText('Pinned', { exact: true })).toBeVisible();
 
@@ -103,8 +103,8 @@ test('pinning the second blueprint puts it first and persists across reload', as
 });
 
 test('in a fresh context, running a preset ticks Run an example on the dashboard checklist', async ({ page }) => {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
   await page.getByRole('button', { name: /^▶ Run/ }).click();
   await expect(page.getByRole('table').first()).toBeVisible();
 
@@ -116,7 +116,7 @@ test('in a fresh context, running a preset ticks Run an example on the dashboard
   await expect(checklist.locator('span.line-through', { hasText: 'Run an example' })).toBeVisible();
 });
 
-test('signed-out dashboard shows lookup stats, revision messages, and This browser badge', async ({ page }) => {
+test('signed-out dashboard shows lookup stats, revision messages, and Guest badge', async ({ page }) => {
   const firstUrl = await saveOnNew(page, 'First Local');
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('tab', { name: /query\.sql/ }).click();
@@ -136,7 +136,7 @@ test('signed-out dashboard shows lookup stats, revision messages, and This brows
 
   const section = page.getByRole('region', { name: 'Your blueprints' });
   await expect(section.getByText('second commit message')).toBeVisible();
-  await expect(section.getByText('This browser').first()).toBeVisible();
+  await expect(section.getByText('Guest', { exact: true }).first()).toBeVisible();
 
   // Verify the saved URL works cleanly too
   expect(firstUrl).toMatch(/\/b\/[A-Za-z0-9_-]{21}$/);
@@ -187,18 +187,43 @@ test('Open a link dialog navigates to the pasted blueprint URL', async ({ page }
   await expect(page.getByRole('heading', { name: 'Link Target' })).toBeVisible();
 });
 
-test('sidebar Recent lists opened blueprint and clicking it returns from Playground', async ({ page }) => {
-  const url = await saveOnNew(page, 'Recent Sidebar Item');
+test('sidebar shows own blueprints, filters with Ctrl+K, separates Recently viewed, and omits Examples/Learn links', async ({
+  page,
+  browser,
+}) => {
+  const ownUrl = await saveOnNew(page, 'My Own BP');
   await page.getByRole('button', { name: 'Done' }).click();
 
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Playground' }).click();
+  // Another user's blueprint saved in a separate context
+  const otherCtx = await browser.newContext();
+  const otherPage = await otherCtx.newPage();
+  const otherUrl = await saveOnNew(otherPage, 'Someone Elses BP');
+  await otherCtx.close();
+
+  await page.goto(otherUrl);
+  await expect(page.getByRole('heading', { name: 'Someone Elses BP' })).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'New query' }).click();
   await expect(page).toHaveURL(/\/new$/);
 
-  const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(nav.getByText('Recent', { exact: true })).toBeVisible();
-  await nav.getByRole('link', { name: /Recent Sidebar Item/ }).click();
-  await expect(page).toHaveURL(url);
-  await expect(page.getByRole('heading', { name: 'Recent Sidebar Item' })).toBeVisible();
+  const sidebar = page.locator('aside').first();
+  await expect(sidebar.getByRole('link', { name: 'JSONB filtering' })).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'How it works' })).toHaveCount(0);
+
+  await expect(sidebar.getByText('Your blueprints')).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: /My Own BP/ })).toBeVisible();
+  await expect(sidebar.getByText('Recently viewed')).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: /Someone Elses BP/ })).toBeVisible();
+
+  // Ctrl+K focuses sidebar search and filters Your blueprints
+  await page.keyboard.press('Control+k');
+  const search = sidebar.getByRole('searchbox', { name: 'Find a blueprint' });
+  await expect(search).toBeFocused();
+  await search.fill('My Own');
+  await expect(sidebar.getByRole('link', { name: /My Own BP/ })).toBeVisible();
+
+  await sidebar.getByRole('link', { name: /My Own BP/ }).click();
+  await expect(page).toHaveURL(ownUrl);
 });
 
 test('sidebar Proposals badge shows open count and /me/proposals lists incoming proposals', async ({ page, browser }) => {

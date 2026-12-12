@@ -6,8 +6,8 @@ import { chromium, type Browser } from '@playwright/test';
 const RUNS = Number(process.env.RUNS ?? 10);
 const PORT = 4174;
 const BASE_URL = `http://localhost:${PORT}/`;
-// The landing page never loads Postgres (D76), so the engine is measured on the playground.
-const PLAYGROUND_URL = `${BASE_URL}new`;
+// The landing page never loads Postgres (D76), so the engine is measured on the playground preset URL.
+const PLAYGROUND_URL = `${BASE_URL}new?preset=jsonb-filter`;
 
 function percentile(sorted: number[], p: number): number {
   const idx = Math.ceil((p / 100) * sorted.length) - 1;

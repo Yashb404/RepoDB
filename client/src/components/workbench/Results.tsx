@@ -14,8 +14,7 @@ export function Results({ run }: { run: RunState }) {
   if (run.state === 'idle') {
     return (
       <Message>
-        Press <span className="font-medium text-fg">Run</span> <kbd className="kbd">{RUN_KEY}</kbd> to run schema, seed and
-        query in a brand-new Postgres. It runs inside this tab; no SQL leaves your browser.
+        Run (<kbd className="kbd">{RUN_KEY}</kbd>) to see results
       </Message>
     );
   }

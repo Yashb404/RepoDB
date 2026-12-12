@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function saveOnNew(page: Page, title: string, expiry = '7 days') {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Save & share' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Title').fill(title);
@@ -22,7 +22,9 @@ test('landing loads without PGlite wasm or worker requests and navigates to /new
 
   await page.getByRole('link', { name: 'Open the playground' }).click();
   await expect(page).toHaveURL(/\/new$/);
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New database' })).toBeVisible();
+  await page.getByRole('button', { name: /Blank database/ }).click();
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
 });
 
 test('sign-in, claim anonymous blueprint, session-only ownership, attribution, key regen, history, delete, and bob fork', async ({
@@ -89,8 +91,9 @@ test('sign-in, claim anonymous blueprint, session-only ownership, attribution, k
   await bob.goto(url);
   await expect(bob.getByRole('link', { name: 'Settings' })).toHaveCount(0);
   await expect(bob.getByRole('button', { name: 'Save revision' })).toHaveCount(0);
-  await bob.getByLabel('Fork expiry').selectOption('90d');
-  await bob.getByRole('button', { name: 'Fork' }).click();
+  await bob.getByRole('button', { name: 'Choose fork expiry' }).click();
+  await bob.getByRole('menuitem', { name: '90 days' }).click();
+  await bob.getByRole('button', { name: /^Fork/ }).click();
   await expect(bob).toHaveURL(/\/b\/[A-Za-z0-9_-]{21}$/);
   await bob.getByRole('button', { name: 'Done' }).click();
   await expect(bob.getByText(/forked from/)).toBeVisible();
@@ -166,10 +169,10 @@ test('sign out, cancel sign-in, and delete account keeps blueprints editable by 
   await fresh.close();
 });
 
-test('signed-out /settings shows This browser without redirecting and supports backup, clear, and restore', async ({ page }) => {
+test('signed-out /settings shows Guest session without redirecting and supports backup, clear, and restore', async ({ page }) => {
   await page.goto('/settings');
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'This browser' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Guest session' })).toBeVisible();
   await expect(page.getByText('This file can edit and delete your blueprints. Keep it private.')).toBeVisible();
 
   // Save a blueprint signed out
@@ -191,7 +194,7 @@ test('signed-out /settings shows This browser without redirecting and supports b
   const clearDialog = page.getByRole('dialog');
   await clearDialog.getByRole('textbox').fill('clear');
   await clearDialog.getByRole('button', { name: 'Clear browser data' }).click();
-  await expect(page.getByText('No owner keys in this browser')).toBeVisible();
+  await expect(page.getByText('No owner keys')).toBeVisible();
 
   await page.goto(url);
   await expect(page.getByRole('button', { name: 'Save revision' })).toHaveCount(0);

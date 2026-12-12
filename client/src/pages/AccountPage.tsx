@@ -56,7 +56,7 @@ export function AccountPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-fg">{user ? 'Account' : 'This browser'}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-fg">{user ? 'Account' : 'Guest session'}</h1>
       {error && <ErrorBanner error={error} />}
 
       {user ? (
@@ -75,7 +75,7 @@ export function AccountPage() {
             </Button>
           </section>
 
-          <Section title="Blueprints" description="Blueprints linked to this account. You can edit them from any device you sign in on.">
+          <Section title="Blueprints">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-3xl font-semibold tracking-tight text-fg tabular-nums">{count === null ? '…' : count}</p>
               <Link to={dashboardPath} className="text-[13px] font-medium text-brand-fg underline underline-offset-4">
@@ -83,52 +83,35 @@ export function AccountPage() {
               </Link>
             </div>
           </Section>
-
-          <Section title="Privacy" description="What RepoDB keeps about you.">
-            <ul className="space-y-1.5 text-[13px] text-fg-muted">
-              <li>Your GitHub id, login, display name, avatar link and last sign-in time.</li>
-              <li>Your name is shown on a blueprint only when you turn it on in that blueprint’s settings.</li>
-              <li>SQL runs in your browser. The server stores only the SQL text you save.</li>
-            </ul>
-          </Section>
         </>
       ) : (
-        <Section title="Anonymous workspace" description="Owner keys stored locally in this browser.">
-          <div className="space-y-4">
+        <Section title="Session">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-6 text-[13px]">
               <div>
-                <p className="text-xs text-fg-subtle">Owner keys stored</p>
+                <p className="text-xs text-fg-subtle">Owner keys</p>
                 <p className="mt-0.5 text-2xl font-semibold text-fg tabular-nums">{local.entries.length}</p>
               </div>
               <div>
-                <p className="text-xs text-fg-subtle">First key saved</p>
+                <p className="text-xs text-fg-subtle">First saved</p>
                 <p className="mt-0.5 text-sm font-medium text-fg">
-                  {local.firstSavedAt ? <RelativeTime iso={local.firstSavedAt} /> : 'None saved yet'}
+                  {local.firstSavedAt ? <RelativeTime iso={local.firstSavedAt} /> : 'None'}
                 </p>
               </div>
             </div>
             {enabled && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-2/60 p-3.5 text-[13px]">
-                <p className="text-fg-muted">Sign in with GitHub to keep these on every device. You can link them after signing in.</p>
-                <a href={signInHref(accountPath)} className={`${buttonClasses('primary', 'sm')} gap-2`}>
-                  <GitHubMark size={14} />
-                  Sign in with GitHub
-                </a>
-              </div>
+              <a href={signInHref(accountPath)} className={`${buttonClasses('primary', 'sm')} gap-2`}>
+                <GitHubMark size={14} />
+                Sign in with GitHub
+              </a>
             )}
           </div>
         </Section>
       )}
 
-      <Section
-        title={user ? 'This browser · Owner keys' : 'Owner keys'}
-        description="Keys saved on this device for anonymous or unlinked blueprints."
-      >
+      <Section title={user ? 'Guest session · Owner keys' : 'Owner keys'}>
         {local.entries.length === 0 ? (
-          <EmptyState
-            title="No owner keys in this browser"
-            description="Saving a blueprint anonymously keeps its owner key here so you can save revisions and delete it."
-          />
+          <EmptyState title="No owner keys" />
         ) : (
           <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
             {local.entries.map((entry) => (
@@ -162,7 +145,7 @@ export function AccountPage() {
         )}
       </Section>
 
-      <Section title="Back up and restore" description="Export or import owner keys as a JSON file.">
+      <Section title="Back up and restore">
         <div className="space-y-3">
           <div className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2.5 text-xs text-fg">
             <ShieldAlert size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
@@ -198,20 +181,14 @@ export function AccountPage() {
         </div>
       </Section>
 
-      <Section title="Preferences" description="Appearance and workspace layout saved in this browser.">
+      <Section title="Preferences">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-[13px] font-medium text-fg">Theme</p>
-              <p className="text-xs text-fg-muted">Light is the default for new visitors.</p>
-            </div>
+            <p className="text-[13px] font-medium text-fg">Theme</p>
             <ThemeSwitch />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-            <div>
-              <p className="text-[13px] font-medium text-fg">Sidebar</p>
-              <p className="text-xs text-fg-muted">Choose whether the desktop sidebar starts expanded or collapsed to icons.</p>
-            </div>
+            <p className="text-[13px] font-medium text-fg">Sidebar</p>
             <Button
               size="sm"
               aria-pressed={sidebarCollapsed}
@@ -227,12 +204,7 @@ export function AccountPage() {
         <h2 className="border-b border-danger/30 bg-danger/5 px-5 py-3 text-sm font-semibold text-danger">Danger zone</h2>
         <div className="divide-y divide-danger/20 bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-            <div className="max-w-lg">
-              <p className="text-[13px] font-medium text-fg">Clear this browser&apos;s RepoDB data</p>
-              <p className="text-xs text-fg-muted">
-                Removes owner keys, pins, recent items, onboarding checklist progress, and your theme preference from this browser. Does not change anything on the server.
-              </p>
-            </div>
+            <p className="text-[13px] font-medium text-fg">Clear guest session data</p>
             <Button variant="danger" onClick={() => setConfirmClearBrowser(true)}>
               <Trash2 size={14} aria-hidden="true" />
               Clear browser data
@@ -258,7 +230,7 @@ export function AccountPage() {
         <Dialog open onClose={() => setPendingForget(null)} title={`Forget key for “${pendingForget.title}”?`}>
           <div className="space-y-4">
             <p className="text-[13px] text-fg-muted">
-              This removes the owner key from this browser only. Unless it is saved elsewhere or linked to your account, you will not be able to save revisions or delete this blueprint again.
+              This removes the owner key from this browser only.
             </p>
             <div className="flex justify-end gap-2">
               <Button onClick={() => setPendingForget(null)}>Cancel</Button>
@@ -279,8 +251,8 @@ export function AccountPage() {
       <ConfirmDangerDialog
         open={confirmClearBrowser}
         onClose={() => setConfirmClearBrowser(false)}
-        title="Clear this browser's RepoDB data?"
-        description="This permanently deletes locally saved owner keys, pins, recent items, and preferences in this browser. Back up your keys first if you still need them."
+        title="Clear guest session data?"
+        description="Removes locally saved owner keys, pins, recent items, and preferences from this browser."
         confirmWord="clear"
         confirmLabel="Clear browser data"
         onConfirm={() => {
@@ -305,12 +277,11 @@ export function AccountPage() {
   );
 }
 
-function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="rounded-xl border border-border bg-surface">
       <div className="border-b border-border px-5 py-3">
         <h2 className="text-sm font-semibold text-fg">{title}</h2>
-        <p className="mt-0.5 text-xs text-fg-muted">{description}</p>
       </div>
       <div className="px-5 py-4">{children}</div>
     </section>

@@ -61,8 +61,8 @@ import {
 
 const SOURCE_LABELS: Record<DashboardItem['source'], string> = {
   account: 'Account',
-  browser: 'This browser',
-  both: 'Account & browser',
+  browser: 'Guest',
+  both: 'Account & Guest',
 };
 
 const FILTER_OPTIONS: { value: DashboardFilter; label: string }[] = [
@@ -93,6 +93,7 @@ export function DashboardPage() {
     now,
     linkAll,
     remove,
+    forkItem,
     forgetStale,
   } = useDashboard();
   const { pinned, toggle: togglePin } = usePins();
@@ -162,12 +163,7 @@ export function DashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           {user && <Avatar login={user.login} avatarUrl={user.avatarUrl} size={36} />}
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-fg">{user ? `Welcome back, @${user.login}` : 'Your workspace'}</h1>
-            <p className="mt-0.5 text-[13px] text-fg-muted">
-              {user ? 'Blueprints linked to your account and keys saved in this browser.' : 'Blueprints created or forked in this browser.'}
-            </p>
-          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">{user ? `Welcome back, @${user.login}` : 'Your workspace'}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link to={playgroundPath()} className={buttonClasses('primary')}>
@@ -199,7 +195,7 @@ export function DashboardPage() {
 
       {!user && enabled && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-[13px]">
-          <p className="text-fg-muted">Keys live in this browser only. Sign in to keep them on every device.</p>
+          <p className="text-fg-muted">Sign in with GitHub to sync across devices.</p>
           <a href={signInHref('/me')} className={`${buttonClasses('primary', 'sm')} gap-2`}>
             <GitHubMark size={14} />
             Sign in with GitHub
@@ -334,6 +330,7 @@ export function DashboardPage() {
                         isPinned={isPinned}
                         onTogglePin={() => togglePin(bp.slug)}
                         onCopy={() => void copyBlueprintLink(bp.slug)}
+                        onFork={() => void forkItem(bp).then((slug) => slug && navigate(blueprintPath(slug)))}
                         onDelete={() => setPendingDelete(bp)}
                       />
                     </Fragment>
@@ -471,9 +468,9 @@ export function DashboardPage() {
             </ul>
           </Panel>
 
-          <Panel title="This browser">
+          <Panel title="Guest session">
             <p className="text-xs text-fg-muted">
-              {localEntries.length} key{localEntries.length === 1 ? '' : 's'} stored here
+              {localEntries.length} key{localEntries.length === 1 ? '' : 's'}
             </p>
             <Link to={accountPath} className={`${buttonClasses('secondary', 'sm')} w-full`}>
               Manage keys & backup
@@ -509,6 +506,7 @@ function BlueprintRow({
   isPinned,
   onTogglePin,
   onCopy,
+  onFork,
   onDelete,
 }: {
   bp: DashboardItem;
@@ -516,6 +514,7 @@ function BlueprintRow({
   isPinned: boolean;
   onTogglePin: () => void;
   onCopy: () => void;
+  onFork: () => void;
   onDelete: () => void;
 }) {
   const progress = expiryProgress(bp.createdAt, bp.expiresAt, now);
@@ -607,6 +606,17 @@ function BlueprintRow({
               <Link to={blueprintPath(bp.slug, undefined, 'history')} role="menuitem" className={menuItemClasses} onClick={close}>
                 Open history
               </Link>
+              <button
+                type="button"
+                role="menuitem"
+                className={menuItemClasses}
+                onClick={() => {
+                  onFork();
+                  close();
+                }}
+              >
+                Fork
+              </button>
               {bp.hasKey || bp.source !== 'browser' ? (
                 <button
                   type="button"

@@ -4,8 +4,8 @@ test('exports results as Markdown to the clipboard', async ({ browser }) => {
   const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
 
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
   await page.getByRole('button', { name: /^▶ Run/ }).click();
   await expect(page.getByRole('table').first()).toBeVisible();
 
@@ -19,11 +19,11 @@ test('exports results as Markdown to the clipboard', async ({ browser }) => {
 });
 
 test('schema browser populates Tables after running a preset', async ({ page }) => {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
 
   const tables = page.getByRole('region', { name: 'Tables' });
-  await expect(tables.getByText('Run to see tables')).toBeVisible();
+  await expect(tables).toHaveCount(0);
 
   await page.getByRole('button', { name: /^▶ Run/ }).click();
   await expect(tables.getByRole('button', { name: /products/ })).toBeVisible();
@@ -33,8 +33,8 @@ test('schema browser populates Tables after running a preset', async ({ page }) 
 });
 
 test('formats active SQL file cleanly', async ({ page }) => {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
   await page.getByLabel('Query SQL').fill('select   1   as  formatted_ok ;');
   await page.getByRole('button', { name: 'Format' }).click();
   await expect(page.getByLabel('Query SQL')).toContainText('SELECT');
@@ -42,8 +42,8 @@ test('formats active SQL file cleanly', async ({ page }) => {
 });
 
 test('imports a multi-section .sql file into all three tabs', async ({ page }) => {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
 
   const content = [
     '-- RepoDB blueprint: Imported Fixture',
@@ -69,8 +69,8 @@ test('imports a multi-section .sql file into all three tabs', async ({ page }) =
 });
 
 test('settings shows Open in RepoDB badge snippet with slug and revision toggle', async ({ page }) => {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Save & share' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Title').fill('Badge Demo');
@@ -87,8 +87,8 @@ test('settings shows Open in RepoDB badge snippet with slug and revision toggle'
 });
 
 test('run history records runs and restores previous SQL into the editors', async ({ page }) => {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
 
   await page.getByRole('button', { name: /^▶ Run/ }).click();
   await expect(page.getByRole('table').first()).toBeVisible();
@@ -110,8 +110,8 @@ test('copying a share link shows a toast notification that auto-dismisses', asyn
   const context = await browser.newContext({ permissions: ['clipboard-write'] });
   const page = await context.newPage();
 
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Save & share' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Title').fill('Toast Demo');
@@ -129,9 +129,9 @@ test('copying a share link shows a toast notification that auto-dismisses', asyn
 });
 
 test('pressing ? outside editors opens the keyboard shortcuts dialog', async ({ page }) => {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
-  await page.getByRole('heading', { level: 1 }).click();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
+  await page.getByLabel('Workspace status').click();
   await page.keyboard.press('?');
   const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await expect(dialog).toBeVisible();

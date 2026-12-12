@@ -40,20 +40,22 @@ test('zero CSP violations across landing, sign-in, presets, Stop, save, open, an
   await page.getByRole('link', { name: 'Continue as alice' }).click();
   await expect(page.getByRole('button', { name: /@alice/ })).toBeVisible();
 
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
 
   // 1. Default JSONB preset
   await runButton(page).click();
   await expect(page.getByRole('table').first()).toBeVisible();
 
   // 2. Window-function ranking preset
-  await page.getByRole('button', { name: /Window-function ranking/ }).click();
+  await page.getByRole('button', { name: 'Examples' }).click();
+  await page.getByRole('menuitem', { name: /Window-function ranking/ }).click();
   await runButton(page).click();
   await expect(page.getByRole('table')).toContainText('Hana');
 
   // 3. EXPLAIN ANALYZE preset
-  await page.getByRole('button', { name: /Index vs sequential scan/ }).click();
+  await page.getByRole('button', { name: 'Examples' }).click();
+  await page.getByRole('menuitem', { name: /Index vs sequential scan/ }).click();
   await runButton(page).click();
   await expect(page.getByText(/Seq Scan on events/)).toBeVisible();
 
@@ -61,7 +63,7 @@ test('zero CSP violations across landing, sign-in, presets, Stop, save, open, an
   await page.getByLabel('Query SQL').fill('with recursive r(n) as (select 1 union all select n + 1 from r) select count(*) from r;');
   await runButton(page).click();
   await page.getByRole('button', { name: /Stop/ }).click();
-  await expect(page.getByText(/^Stopped\./)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Results' }).getByText(/^Stopped\./)).toBeVisible();
 
   await page.getByLabel('Query SQL').fill("select 'after-stop' as state;");
   await runButton(page).click();
@@ -76,7 +78,7 @@ test('zero CSP violations across landing, sign-in, presets, Stop, save, open, an
   const shareUrl = page.url();
 
   await page.goto(shareUrl);
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
   await page.getByRole('button', { name: /^Fork/ }).click();
   await expect(page.getByRole('region', { name: 'Share' })).toBeVisible();
 
@@ -85,8 +87,8 @@ test('zero CSP violations across landing, sign-in, presets, Stop, save, open, an
 
 test('blocks outbound fetch with connect-src', async ({ page }) => {
   await trackCspViolations(page);
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
 
   const failed = await page.evaluate(async () => {
     try {
@@ -104,8 +106,8 @@ test('blocks outbound fetch with connect-src', async ({ page }) => {
 
 test('blocks injected inline script execution', async ({ page }) => {
   await trackCspViolations(page);
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
 
   const ran = await page.evaluate(() => {
     const script = document.createElement('script');

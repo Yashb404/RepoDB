@@ -5,8 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 const runButton = (page: Page) => page.getByRole('button', { name: /^▶ Run/ });
 
 async function bootHome(page: Page) {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
 }
 
 /** Saves the current workspace from "/" and returns the blueprint URL. */
@@ -22,7 +22,8 @@ async function saveFromHome(page: Page, title = 'Ranking demo'): Promise<string>
 
 test('save shows the link and owner token once, and the link reopens the SQL', async ({ page, browser }) => {
   await bootHome(page);
-  await page.getByRole('button', { name: /Window-function ranking/ }).click();
+  await page.getByRole('button', { name: 'Examples' }).click();
+  await page.getByRole('menuitem', { name: /Window-function ranking/ }).click();
   const url = await saveFromHome(page);
 
   const share = page.getByRole('region', { name: 'Share' });
@@ -39,7 +40,7 @@ test('save shows the link and owner token once, and the link reopens the SQL', a
   await expect(stranger.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   await expect(stranger.getByRole('button', { name: 'Save revision' })).toHaveCount(0);
   await expect(stranger.getByText(/Read-only for you/)).toBeVisible();
-  await expect(stranger.getByText(/● Postgres \d+/)).toBeVisible();
+  await expect(stranger.getByText(/Postgres \d+/).first()).toBeVisible();
   await runButton(stranger).click();
   await expect(stranger.getByRole('table')).toContainText('Hana');
 });
@@ -125,4 +126,29 @@ test('unknown slugs and unknown paths show the same not-found page', async ({ pa
   await expect(page.getByRole('heading', { name: 'Nothing on this sheet' })).toBeVisible();
   await page.goto('/no/such/page');
   await expect(page.getByRole('heading', { name: 'Nothing on this sheet' })).toBeVisible();
+});
+
+test('Fork button is visible without scrolling at 1024 and 390 and joined count updates after forking', async ({ page, browser }) => {
+  await bootHome(page);
+  const url = await saveFromHome(page, 'Fork Visible Demo');
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  for (const viewport of [
+    { width: 1024, height: 768 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(page.getByRole('button', { name: /^Fork/ })).toBeInViewport();
+  }
+
+  const strangerCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const stranger = await strangerCtx.newPage();
+  await stranger.goto(url);
+  await expect(stranger.getByRole('button', { name: /^Fork/ })).toBeInViewport();
+  await stranger.getByRole('button', { name: /^Fork/ }).click();
+  await expect(stranger).not.toHaveURL(url);
+  await strangerCtx.close();
+
+  await page.reload();
+  await expect(page.getByLabel('1 forks')).toBeVisible();
 });

@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test('compares two revisions from History and updates URL when selects change', async ({ page }) => {
-  await page.goto('/new');
-  await expect(page.getByText(/● Postgres \d+/)).toBeVisible();
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Save & share' }).click();
   const dialog = page.getByRole('dialog');
