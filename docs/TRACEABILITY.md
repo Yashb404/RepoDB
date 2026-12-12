@@ -66,15 +66,15 @@ Every test citation uses the exact `file › describe › test name` from the so
 
 | Requirement | Artifact |
 |---|---|
-| Practical problem identified | [README.md](../README.md#1-name-and-description) |
-| Core features and user workflows defined | [README.md](../README.md#2-features), [DESIGN.md](DESIGN.md) |
+| Practical problem identified | [README.md](../README.md#1-project-name-and-description) |
+| Core features and user workflows defined | [README.md](../README.md#2-features-and-functionality), [DESIGN.md](DESIGN.md) |
 | Functional React frontend | [client/src/](../client/src/) |
 | Node/Express backend APIs | [server/src/routes/](../server/src/routes/), [server/src/controllers/](../server/src/controllers/), [server/src/services/](../server/src/services/) |
 | MongoDB storage | [server/src/models/](../server/src/models/), [server/src/lib/mongo.ts](../server/src/lib/mongo.ts) |
 | Validations and error handling | [server/src/errors.ts](../server/src/errors.ts), [server/src/middleware/errorHandler.ts](../server/src/middleware/errorHandler.ts) |
 | Structured, maintainable architecture | [README.md](../README.md), [server/src/app.ts](../server/src/app.ts) |
 | Clean, readable code and coding conventions | [eslint.config.js](../eslint.config.js), [tsconfig.base.json](../tsconfig.base.json), [server/tsconfig.test.json](../server/tsconfig.test.json) |
-| Proper API handling and database integration | [server/src/lib/connect.ts](../server/src/lib/connect.ts), [server/test/connection.test.ts](../server/test/connection.test.ts) |
+| Proper API handling and database integration | [server/src/lib/mongo.ts](../server/src/lib/mongo.ts), [server/test/connection.test.ts](../server/test/connection.test.ts) |
 | Common errors handled | [server/test/http-contract.test.ts](../server/test/http-contract.test.ts), [server/test/error-handler.test.ts](../server/test/error-handler.test.ts) |
 | Major workflows tested | [client/e2e/](../client/e2e/), [server/test/](../server/test/), [client/test/](../client/test/), [packages/scanner/test/](../packages/scanner/test/) |
 | Bugs identified and fixed | [DESIGN.md](DESIGN.md) (D40 int8 precision, D46 cold-start `connectDb()`), `client/e2e/run.spec.ts` (phone overflow) |
