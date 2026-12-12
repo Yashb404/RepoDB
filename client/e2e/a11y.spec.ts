@@ -38,10 +38,10 @@ async function runA11yAudit(browser: Browser, theme: 'dark' | 'light') {
   await expect(page.getByRole('table').first()).toBeVisible();
   await expectNoViolations(page, `${theme}: /new (after run)`);
 
-  // Sign in as alice
+  // Sign in as bob (other E2E suites delete alice, so using bob avoids session invalidation races)
   await page.getByRole('link', { name: 'Sign in with GitHub' }).click();
-  await page.getByRole('link', { name: 'Continue as alice' }).click();
-  await expect(page.getByRole('button', { name: /@alice/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Continue as bob' }).click();
+  await expect(page.getByRole('button', { name: /@bob/ })).toBeVisible();
 
   // Save blueprint & create rev 2 so History & Compare have real rows
   await page.getByRole('button', { name: 'Save & share' }).click();
@@ -85,7 +85,7 @@ async function runA11yAudit(browser: Browser, theme: 'dark' | 'light') {
   await expect(page.getByRole('combobox', { name: 'Base revision' })).toBeVisible();
   await expectNoViolations(page, `${theme}: /b/:slug/compare`);
 
-  await page.getByRole('link', { name: /^Proposals/ }).click();
+  await page.getByRole('main').getByRole('link', { name: /^Proposals/ }).click();
   await expect(page.getByRole('link', { name: 'A11y proposal' })).toBeVisible();
   await expectNoViolations(page, `${theme}: /b/:slug/proposals`);
 
@@ -99,14 +99,27 @@ async function runA11yAudit(browser: Browser, theme: 'dark' | 'light') {
 
   // 4. Dashboard & Account settings
   await page.goto('/me');
-  await expect(page.getByRole('heading', { name: /Welcome back, @alice/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Welcome back, @bob/ })).toBeVisible();
   await expectNoViolations(page, `${theme}: /me`);
+
+  await page.goto('/me/proposals');
+  await expect(page.getByRole('heading', { level: 1, name: 'Proposals' })).toBeVisible();
+  await expectNoViolations(page, `${theme}: /me/proposals`);
 
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
-  await expectNoViolations(page, `${theme}: /settings`);
+  await expectNoViolations(page, `${theme}: /settings (signed in)`);
 
   await ctx.close();
+
+  // Signed-out /settings ("This browser")
+  const anonCtx = await browser.newContext();
+  await anonCtx.addInitScript((t) => window.localStorage.setItem('repodb:theme:v1', t), theme);
+  const anonPage = await anonCtx.newPage();
+  await anonPage.goto('/settings');
+  await expect(anonPage.getByRole('heading', { level: 1, name: 'This browser' })).toBeVisible();
+  await expectNoViolations(anonPage, `${theme}: /settings (signed out)`);
+  await anonCtx.close();
 }
 
 test('WCAG 2.1 AA audit in dark theme across all public and app routes', async ({ browser }) => {

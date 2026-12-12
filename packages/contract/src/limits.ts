@@ -9,6 +9,8 @@ export const MAX_CHARS = {
 } as const;
 
 export const MAX_REVISIONS = 200;
+export const LOOKUP_MAX_SLUGS = 50;
+export const SLUG_PATTERN = /^[A-Za-z0-9_-]{21}$/;
 
 // Sum of field caps + title + JSON envelope overhead, rounded up (guards against decompression bombs).
 export const LOCAL_LINK_MAX_BYTES = 128 * 1024;

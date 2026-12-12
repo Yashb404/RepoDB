@@ -5,6 +5,7 @@ import {
   blueprintPath,
   dashboardPath,
   landingPath,
+  myProposalsPath,
   playgroundPath,
   RETURN_TO_PATTERN,
 } from '../src/index.js';
@@ -16,6 +17,7 @@ describe('contract routes', () => {
     const paths = [
       landingPath,
       dashboardPath,
+      myProposalsPath,
       accountPath,
       playgroundPath(),
       blueprintPath(slug),

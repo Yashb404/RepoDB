@@ -47,7 +47,7 @@ test('sign-in, claim anonymous blueprint, session-only ownership, attribution, k
   await expect(page).toHaveURL(/\/me$/);
   await page.getByRole('button', { name: 'Link all to my account' }).click();
   await expect(page.getByText('Linked 1, skipped 0')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Alice DB' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Your blueprints' }).getByRole('link', { name: 'Alice DB', exact: true })).toBeVisible();
 
   // Its key is still in localStorage, but the account owns it now: no banner once the account list has loaded.
   const accountList = page.waitForResponse('**/api/me/blueprints');
@@ -96,7 +96,7 @@ test('sign-in, claim anonymous blueprint, session-only ownership, attribution, k
   await expect(bob.getByText(/forked from/)).toBeVisible();
 
   await bob.goto('/me');
-  await expect(bob.getByRole('link', { name: 'Alice DB' })).toBeVisible();
+  await expect(bob.getByRole('region', { name: 'Your blueprints' }).getByRole('link', { name: 'Alice DB', exact: true })).toBeVisible();
   await bobCtx.close();
 
   // Back to Alice: save revision 2 and check History tab
@@ -132,12 +132,12 @@ test('sign out, cancel sign-in, and delete account keeps blueprints editable by 
   const key = await page.getByRole('region', { name: 'Share' }).locator('code').nth(1).textContent();
   await page.getByRole('button', { name: 'Done' }).click();
 
-  // Sign out -> /me falls back to browser list
+  // Sign out -> /me falls back to browser workspace
   await page.getByRole('button', { name: /@alice/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page.getByRole('link', { name: 'Sign in with GitHub' }).first()).toBeVisible();
   await page.goto('/me');
-  await expect(page.getByRole('heading', { name: 'Saved in this browser' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your workspace' })).toBeVisible();
 
   // Cancel on fake GitHub shows banner and strips ?auth_error=
   await page.getByRole('link', { name: 'Sign in with GitHub' }).first().click();
@@ -164,4 +164,49 @@ test('sign out, cancel sign-in, and delete account keeps blueprints editable by 
   });
   expect(res.status()).toBe(201);
   await fresh.close();
+});
+
+test('signed-out /settings shows This browser without redirecting and supports backup, clear, and restore', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'This browser' })).toBeVisible();
+  await expect(page.getByText('This file can edit and delete your blueprints. Keep it private.')).toBeVisible();
+
+  // Save a blueprint signed out
+  const url = await saveOnNew(page, 'Backup Demo');
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  // Open /settings -> download backup JSON
+  await page.goto('/settings');
+  await expect(page.getByRole('link', { name: 'Backup Demo', exact: true })).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download backup' }).click(),
+  ]);
+  const backupPath = await download.path();
+  expect(backupPath).toBeTruthy();
+
+  // Clear browser data -> key disappears -> blueprint shows no Save revision button
+  await page.getByRole('button', { name: 'Clear browser data' }).click();
+  const clearDialog = page.getByRole('dialog');
+  await clearDialog.getByRole('textbox').fill('clear');
+  await clearDialog.getByRole('button', { name: 'Clear browser data' }).click();
+  await expect(page.getByText('No owner keys in this browser')).toBeVisible();
+
+  await page.goto(url);
+  await expect(page.getByRole('button', { name: 'Save revision' })).toHaveCount(0);
+
+  // Restore from backup file -> key returns -> saving a revision works again
+  await page.goto('/settings');
+  await page.getByLabel('Restore keys backup file').setInputFiles(backupPath!);
+  await expect(page.getByRole('main').getByText('Restored 1, skipped 0')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Backup Demo', exact: true })).toBeVisible();
+
+  await page.goto(url);
+  await expect(page.getByRole('button', { name: 'Save revision' })).toBeVisible();
+  await page.getByRole('tab', { name: /query\.sql/ }).click();
+  await page.getByLabel('Query SQL').fill('SELECT 2 AS restored_rev;');
+  await page.getByLabel('Revision message').fill('saved after restore');
+  await page.getByRole('button', { name: 'Save revision' }).click();
+  await expect(page).toHaveURL(/\?rev=2$/);
 });

@@ -1,9 +1,9 @@
 // Owner keys are kept in browser storage, keyed by slug.
 
-export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
+export type StorageLike = Pick<Storage, 'getItem' | 'setItem'> & { removeItem?: (key: string) => void };
 
-const STORAGE_KEY = 'repodb:owned:v1';
-const TOKEN = /^[A-Za-z0-9_-]{43}$/; // 32 random bytes, base64url
+export const OWNED_KEY = 'repodb:owned:v1';
+export const OWNER_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/; // 32 random bytes, base64url
 
 export type OwnedEntry = { token: string; title: string; savedAt: string };
 export type Owned = Record<string, OwnedEntry>;
@@ -14,6 +14,9 @@ export function createMemoryStorage(): StorageLike {
     getItem: (key) => map.get(key) ?? null,
     setItem: (key, value) => {
       map.set(key, value);
+    },
+    removeItem: (key) => {
+      map.delete(key);
     },
   };
 }
@@ -39,7 +42,7 @@ export function parseOwned(raw: string | null): Owned {
   const owned: Owned = {};
   for (const [slug, entry] of Object.entries(data)) {
     const e = entry as Partial<OwnedEntry> | null;
-    if (e && typeof e.token === 'string' && TOKEN.test(e.token) && typeof e.title === 'string' && typeof e.savedAt === 'string') {
+    if (e && typeof e.token === 'string' && OWNER_TOKEN_PATTERN.test(e.token) && typeof e.title === 'string' && typeof e.savedAt === 'string') {
       owned[slug] = { token: e.token, title: e.title, savedAt: e.savedAt };
     }
   }
@@ -49,7 +52,7 @@ export function parseOwned(raw: string | null): Owned {
 function read(storage: StorageLike | null = defaultStorage()): Owned {
   if (!storage) return {};
   try {
-    return parseOwned(storage.getItem(STORAGE_KEY));
+    return parseOwned(storage.getItem(OWNED_KEY));
   } catch {
     return {};
   }
@@ -58,10 +61,29 @@ function read(storage: StorageLike | null = defaultStorage()): Owned {
 function write(owned: Owned, storage: StorageLike | null = defaultStorage()): void {
   if (!storage) return;
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(owned));
+    storage.setItem(OWNED_KEY, JSON.stringify(owned));
   } catch {
     // Storage disabled or quota exceeded; caller still showed the key once.
   }
+}
+
+export function importOwnedEntries(
+  entries: ReadonlyArray<{ slug: string } & OwnedEntry>,
+  storage: StorageLike | null = defaultStorage(),
+): { restored: number; skipped: number } {
+  const owned = read(storage);
+  let restored = 0;
+  let skipped = 0;
+  for (const entry of entries) {
+    if (entry.slug in owned) {
+      skipped++;
+    } else {
+      owned[entry.slug] = { token: entry.token, title: entry.title, savedAt: entry.savedAt };
+      restored++;
+    }
+  }
+  if (restored > 0) write(owned, storage);
+  return { restored, skipped };
 }
 
 export function ownerTokenFor(slug: string, storage?: StorageLike): string | null {

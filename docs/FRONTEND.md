@@ -19,8 +19,9 @@ All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`
 | `/b/:slug/proposals` | `blueprintPath(slug, undefined, 'proposals')` | Owner-only list of incoming proposals. |
 | `/b/:slug/proposals/:n` | `blueprintPath(slug, undefined, 'proposals', { proposalNumber })` | Proposal detail, diff against parent head, accept/decline. |
 | `/b/:slug/settings` | `blueprintPath(slug, undefined, 'settings')` | Owner-only settings (sharing, key regen, claim, attribution, delete). |
-| `/me` | `dashboardPath` | User dashboard (signed in) or localStorage list + sign-in CTA (signed out). |
-| `/settings` | `accountPath` | Account profile, sign-out, and account deletion. |
+| `/me` | `dashboardPath` | User dashboard merging account blueprints and browser-key lookups (`useDashboard`), plus signed-in **Recent activity**. |
+| `/me/proposals` | `myProposalsPath` | Signed-in inbox of open proposals grouped across all blueprints owned by the caller. |
+| `/settings` | `accountPath` | Account profile when signed in plus `"This browser"` local owner-key management, JSON backup/restore, preferences, and browser reset (accessible when signed out without redirecting). |
 
 - After GitHub OAuth sign-in, the server redirects to any path matching `RETURN_TO_PATTERN` (from `@repodb/contract`).
 - On OAuth failure, the server redirects to `/?auth_error=<denied|state|github>` (`AUTH_ERROR_CODES`). Strip `auth_error` with `history.replaceState` after displaying the banner.
@@ -44,7 +45,11 @@ All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`
 - `useProposals(slug, isOwner, ownedByYou)` — Loads incoming proposals for a blueprint owner (`{ proposals, openCount, error, reload }`).
 - `useProposal(slug, proposalNumber, isOwner, ownedByYou, parentHead)` — Loads proposal detail, computes `diffInputs(parentHead, detail)`, and exposes `accept()` / `decline()`.
 - `useOutgoingProposals(forkSlug, parentSlug, isForkOwner, forkOwnedByYou)` — Loads proposals sent from a fork to its parent and exposes `propose()`.
-- `useMyBlueprints()` — Returns `{ enabled, authLoading, user, serverList, localEntries, unlinked, openProposalTotal, error, claimStatus, claiming, deleting, linkAll, remove, reload }`. Each `MyBlueprint` includes `openProposals` and `updatedAt` (latest revision `createdAt`).
+- `useMyBlueprints()` — Returns `{ enabled, authLoading, user, serverList, localEntries, unlinked, openProposalTotal, error, claimStatus, claiming, deleting, linkAll, remove, reload }`. Each `MyBlueprint` includes `openProposals`, `updatedAt`, and `lastMessage`.
+- `useDashboard()` — Merges `useMyBlueprints()` with batched `POST /api/blueprints/lookup` results for `listOwned()` keys into `DashboardItem[]`, exposes stale/expired local entries (`staleEntries`, `forgetStale`), `stats`, `needsReview`, `expiringSoon`, and signed-in `activity`.
+- `useMyProposals()` & `useOpenProposalCount(route)` — Fetch `GET /api/me/proposals?status=open`, group proposals by parent blueprint, and power the sidebar badge count.
+- `useLocalProfile()` — Inspects `listOwned()` live/unavailable status via `api.lookup`, computes `firstSavedAt`, and exposes `forget`, `downloadBackup`, `restoreBackup` (Zod-validated), and `clearAll`.
+- `useRecent(limit)` — Subscribes to `repodb:recent:v1` (`core/recent.ts`) updated by `useBlueprint` on load/404.
 - `usePins()` — Persists per-browser pinned slugs under `repodb:pins:v1` (`{ pinned, toggle }`).
 - `useOnboarding({ serverList, localEntries })` — Computes the first-visit checklist (`Run an example`, `Save a blueprint`, `Fork something`, `Sign in with GitHub`) from `repodb:has-run:v1` and owned/forked/auth state (`{ visible, steps, doneCount, totalCount, dismiss }`).
 - `usePlaygroundSave()` — Returns `{ saving, error, clearError, save }` for creating a new blueprint from `/new`.
@@ -64,7 +69,9 @@ Every action takes `ctx: { api: ApiClient, storage?: StorageLike }` plus argumen
 - `setAttribution(ctx, slug, showAuthor): Promise<{ slug: string; showAuthor: boolean }>` — Toggles public `@login` display.
 - `signOut(ctx): Promise<void>` — Calls `POST /api/auth/logout`.
 - `deleteAccount(ctx): Promise<void>` — Calls `DELETE /api/me`.
-- `client/src/core/dashboard.ts` exports pure helpers (`sortBlueprints`, `partitionPinned`, `parsePins`, `computeOnboardingSteps`).
+- `client/src/core/dashboard.ts` exports pure helpers (`mergeDashboardItems`, `computeDashboardStats`, `filterDashboardItems`, `sortBlueprints`, `expiryProgress`, `parseBlueprintLinkInput`, `partitionPinned`, `parsePins`, `computeOnboardingSteps`).
+- `client/src/core/recent.ts` manages `repodb:recent:v1` (`recordRecent`, `removeRecent`, `listRecent`, capped at 20).
+- `client/src/core/keysBackup.ts` configures `z.config({ jitless: true })` (CSP-safe) and exports `exportKeysBackup`, `downloadKeysBackup`, `parseKeysBackup`, `restoreKeysBackup`, and `clearAllBrowserData`.
 - Workspace tools in `client/src/core/`:
   - `export.ts`: `toCsv`, `toMarkdown`.
   - `format.ts`: lazy-loaded `formatSql` via `sql-formatter`.

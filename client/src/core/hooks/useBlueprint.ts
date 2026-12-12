@@ -12,6 +12,7 @@ import { api, ApiError } from '../api';
 import { isBlueprintOwner } from '../auth';
 import { EMPTY_INPUT, pickInput, sameInput } from '../input';
 import { forgetOwner, ownerTokenFor } from '../ownership';
+import { recordRecent, removeRecent } from '../recent';
 import type { RunInput } from '../runner/types';
 
 export type BlueprintLoad =
@@ -46,10 +47,12 @@ export function useBlueprint(slug: string, rev: number | null) {
         setLoad({ state: 'ready', blueprint });
         setInput(pickInput(blueprint));
         setShowAuthor(blueprint.author !== null);
+        recordRecent({ slug: blueprint.slug, title: blueprint.title, rev: blueprint.rev });
       },
       (err: unknown) => {
         if (!live) return;
         const apiError = asApiError(err);
+        if (apiError.code === 'NOT_FOUND') removeRecent(slug);
         setLoad(apiError.code === 'NOT_FOUND' ? { state: 'missing' } : { state: 'failed', error: apiError });
       },
     );

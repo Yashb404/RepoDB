@@ -1,10 +1,13 @@
 import type {
   AcceptProposalResult,
+  ActivityEvent,
+  ActivityEventType,
   AddRevisionRequest,
   AddRevisionResult,
   AuthMe,
   AuthUser,
   Author,
+  BlueprintSummary,
   BlueprintView,
   Created,
   CreateBlueprintRequest,
@@ -14,7 +17,10 @@ import type {
   Expiry,
   FieldWarning,
   ForkRequest,
+  LookupRequest,
+  LookupResponse,
   MyBlueprint,
+  MyProposal,
   PatchBlueprintRequest,
   ProposalDetail,
   ProposalStatus,
@@ -29,10 +35,13 @@ import type { RunInput } from './runner/types';
 
 export type {
   AcceptProposalResult,
+  ActivityEvent,
+  ActivityEventType,
   AddRevisionResult,
   AuthMe,
   AuthUser,
   Author,
+  BlueprintSummary,
   BlueprintView as Blueprint,
   Created,
   CreateProposalRequest,
@@ -41,6 +50,7 @@ export type {
   Expiry,
   FieldWarning,
   MyBlueprint,
+  MyProposal,
   ProposalDetail,
   ProposalStatus,
   ProposalSummary,
@@ -95,6 +105,7 @@ export function createApi(baseUrl = '') {
   }
 
   return {
+    lookup: (slugs: string[]) => call<LookupResponse>('POST', '/blueprints/lookup', { body: { slugs } satisfies LookupRequest }),
     create: (body: RunInput & CreateBlueprintRequest) => call<Created>('POST', '/blueprints', { body }),
     get: (slug: string, rev: number | null) =>
       call<BlueprintView>('GET', `/blueprints/${slug}${rev ? `?rev=${rev}` : ''}`),
@@ -113,6 +124,8 @@ export function createApi(baseUrl = '') {
     me: () => call<AuthMe>('GET', '/auth/me'),
     logout: () => call<void>('POST', '/auth/logout'),
     myBlueprints: () => call<MyBlueprint[]>('GET', '/me/blueprints'),
+    myProposals: (status: 'open' | 'all' = 'open') => call<MyProposal[]>('GET', `/me/proposals?status=${status}`),
+    myActivity: () => call<ActivityEvent[]>('GET', '/me/activity'),
     deleteAccount: () => call<void>('DELETE', '/me'),
     propose: (parentSlug: string, token: string | null, body: CreateProposalRequest) =>
       call<CreateProposalResult>('POST', `/blueprints/${parentSlug}/proposals`, { body, token }),

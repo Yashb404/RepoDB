@@ -5,13 +5,14 @@ import {
   howItWorksPath,
   landingPath,
   localPath,
+  myProposalsPath,
   playgroundPath,
   securityPath,
   type BlueprintTab,
 } from '@repodb/contract';
 import { useMemo, useSyncExternalStore } from 'react';
 
-export { accountPath, dashboardPath, howItWorksPath, landingPath, localPath, playgroundPath, securityPath, type BlueprintTab };
+export { accountPath, dashboardPath, howItWorksPath, landingPath, localPath, myProposalsPath, playgroundPath, securityPath, type BlueprintTab };
 
 export type Route =
   | { page: 'landing' }
@@ -28,6 +29,7 @@ export type Route =
       proposalNumber?: number | null;
     }
   | { page: 'dashboard' }
+  | { page: 'proposals' }
   | { page: 'account' }
   | { page: 'local' }
   | { page: 'missing' };
@@ -49,6 +51,7 @@ const ROUTES: RouteMatcher[] = [
   { pattern: /^\/new\/?$/, build: (_m, params) => ({ page: 'playground', preset: params.get('preset') }) },
   { pattern: /^\/local\/?$/, build: () => ({ page: 'local' }) },
   { pattern: /^\/me\/?$/, build: () => ({ page: 'dashboard' }) },
+  { pattern: /^\/me\/proposals\/?$/, build: () => ({ page: 'proposals' }) },
   { pattern: /^\/settings\/?$/, build: () => ({ page: 'account' }) },
   {
     pattern: /^\/b\/([A-Za-z0-9_-]{21})\/compare\/?$/,

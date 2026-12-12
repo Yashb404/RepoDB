@@ -54,10 +54,12 @@ Collaboration is **asynchronous**: share, fork, propose, review. There is no rea
 - [x] Hard delete of a blueprint, its revisions and its proposals
 - [x] Local-only links: SQL in the `#fragment`, never uploaded, never run automatically
 
-**Accounts (optional)**
+**Accounts & Workspace**
 - [x] GitHub sign-in (OAuth with PKCE and `state`, zero scopes)
-- [x] Dashboard of your blueprints on any device: open-proposals inbox (`Needs your review`), last-updated sort, quick row actions (open, copy link, history, delete), per-browser pins, getting-started checklist, and one-click claiming of anonymous browser saves
-- [x] Regenerate an owner key, optional attribution, 90-day links, account deletion
+- [x] Unified Dashboard (`/me`) for signed-in and signed-out users: batch browser-key lookup, live stats & weekly deltas, expiry progress bars, category filters (`All · Forks · Has proposals · Expiring`), Open a link dialog, per-browser pins, getting-started checklist, row actions, and a signed-in **Recent activity** feed
+- [x] Expanded app sidebar (`Workspace`, `Recent` opened blueprints, `Examples`, `Learn`, and a `Proposals` inbox count badge linking to `/me/proposals`)
+- [x] Local profile at `/settings` (`This browser`) for managing saved keys, exporting/restoring a JSON backup file, preferences, and resetting browser storage
+- [x] Claim anonymous browser saves in one click, regenerate owner keys, optional attribution, 90-day links, account deletion
 
 **Interface**
 - [x] Light and dark themes (or follow the system), WCAG 2.1 AA contrast and keyboard focus management across all pages
@@ -179,7 +181,7 @@ sequenceDiagram
 
 | Collection | Fields (abridged) | Indexes |
 |---|---|---|
-| `blueprints` | `slug`, `ownerTokenHash`, `ownerUserId`, `showAuthor`, `title`, `latestRev`, `forkCount`, `forkedFrom {slug, rev}`, `expiresAt`, `createdAt` | unique `slug`; partial `{ownerUserId, createdAt}`; TTL `expiresAt` |
+| `blueprints` | `slug`, `ownerTokenHash`, `ownerUserId`, `showAuthor`, `title`, `latestRev`, `forkCount`, `forkedFrom {slug, rev}`, `expiresAt`, `createdAt` | unique `slug`; partial `{ownerUserId, createdAt}`; partial `{forkedFrom.slug, createdAt}`; TTL `expiresAt` |
 | `revisions` | `blueprintId`, `rev`, `schemaSql`, `seedSql`, `querySql`, `message`, `warnings[{rule, line}]`, `expiresAt` | unique `{blueprintId, rev}`; TTL `expiresAt` |
 | `users` | `githubId`, `login`, `name`, `avatarUrl`, `lastLoginAt`, `createdAt` | unique `githubId` |
 | `sessions` | `tokenHash`, `userId`, `expiresAt`, `createdAt` | unique `tokenHash`; `userId`; TTL `expiresAt` |
@@ -201,6 +203,7 @@ All routes are under `/api`. The owner token goes in `Authorization: Bearer <tok
 | PATCH | `/blueprints/:slug` | session owner | Toggle `showAuthor` attribution |
 | GET | `/blueprints/:slug/revisions` | – | Revision history (metadata only, max 200) |
 | POST | `/blueprints/:slug/revisions` | owner (key or session) | New immutable revision |
+| POST | `/blueprints/lookup` | – / session | Capability-gated batch summary lookup for 1–50 known slugs (read limiter) |
 | POST | `/blueprints/:slug/forks` | – / session | Fork a revision into a new blueprint |
 | POST | `/blueprints/:slug/claim` | session + Bearer key | Atomically link an anonymous blueprint to your account |
 | POST | `/blueprints/:slug/key` | owner (key or session) | Regenerate owner key (invalidates old key immediately) |
@@ -214,6 +217,8 @@ All routes are under `/api`. The owner token goes in `Authorization: Bearer <tok
 | GET | `/auth/github/callback?code&state` | oauth cookie | Exchange code, upsert user, set session cookie |
 | POST | `/auth/logout` | session | Delete session and clear cookie (204) |
 | GET | `/me/blueprints` | session | Caller's live blueprints, newest first, max 100 |
+| GET | `/me/proposals` | session | Open proposals across caller's live blueprints (`?status=open\|all`, max 100) |
+| GET | `/me/activity` | session | Merged activity feed (revisions, parent fork events without fork slugs, proposals), max 30 |
 | DELETE | `/me` | session | Delete user + all sessions, unlink blueprints (keys keep working) |
 
 There is deliberately **no list, search or "recent" endpoint**.
@@ -287,7 +292,8 @@ npm run lint && npm run typecheck
 | ![Link and owner key](docs/screenshots/dark-created-dialog.png) Link and owner key, shown once | ![Blueprint](docs/screenshots/dark-blueprint.png) A blueprint at revision 2 |
 | ![History](docs/screenshots/dark-history.png) Revision history | ![Compare](docs/screenshots/dark-compare.png) Compare two revisions |
 | ![Proposal](docs/screenshots/dark-proposal.png) Reviewing a proposal | ![Settings](docs/screenshots/dark-settings.png) Blueprint settings |
-| ![Dashboard](docs/screenshots/dark-dashboard.png) Dashboard, signed in | ![Security page](docs/screenshots/dark-security.png) Security page |
+| ![Dashboard](docs/screenshots/dark-dashboard.png) Dashboard, signed in | ![Dashboard, signed out](docs/screenshots/dark-dashboard-signed-out.png) Dashboard, signed out |
+| ![This browser](docs/screenshots/dark-this-browser.png) Local profile & key backup | ![Security page](docs/screenshots/dark-security.png) Security page |
 | ![Phone](docs/screenshots/dark-playground-phone.png) Phone layout | ![Phone home](docs/screenshots/dark-landing-phone.png) Phone home |
 
 The screenshots are generated by `scripts/screenshots.ts` against a real API and database: run `npm run build`, then `npx tsx scripts/screenshots.ts`.
@@ -386,7 +392,8 @@ sequenceDiagram
 | Running attacker SQL on the server | The server never executes SQL; it stores text |
 | XSS via SQL text or result cells | Everything is rendered as escaped text, with no `dangerouslySetInnerHTML`; strict production CSP |
 | Huge result freezes the tab | Displayed rows and cell lengths are capped |
-| Link enumeration | Unguessable slugs, no listing endpoints, identical 404 for unknown/expired/deleted |
+| Link enumeration | Unguessable slugs, no listing endpoints, identical 404 for unknown/expired/deleted; `POST /blueprints/lookup` returns only slugs the caller already holds (capped at 50) and returns `openProposals: null` to non-owners |
+| Key backup file theft | Backup JSON holds bearer owner tokens, generated client-side only without server upload; UI warns that the file can edit and delete blueprints |
 | Token leakage | Never logged (pino redaction), never returned after creation, never stored in plaintext, never in URLs; `Referrer-Policy: no-referrer` because slugs live in URLs |
 | Accidental credential upload | Shared scanner: BLOCK → 422 with no override, WARN → saved with warnings; regexes reviewed for catastrophic backtracking |
 | Abuse / DoS | Body and field limits, MongoDB-backed rate limits (they work across serverless instances), bounded queries |
@@ -441,8 +448,8 @@ The first visit downloads about 16.7 MB (mostly the Postgres WebAssembly binary)
 - **PGlite is single-connection.** Concurrency, locking and isolation bugs cannot be reproduced.
 - Not every Postgres extension is available in PGlite.
 - **The scanner is a guardrail, not DLP.** It catches obvious credential patterns and will miss others.
-- **Holding the link means read access**, and **losing the owner token means losing ownership**. There is no recovery.
-- Owner tokens live in `localStorage`, so an XSS bug could steal them. Mitigated by CSP and text-only rendering, but not eliminated.
+- **Holding the link means read access**, and **losing the owner token without a backup means losing ownership**. Keys can be exported/restored as JSON on `/settings` (`This browser`); treat any backup file as a secret because it grants write/delete access.
+- Owner tokens live in `localStorage`, so an XSS bug could steal them (backup export does not change this). Mitigated by CSP and text-only rendering, but not eliminated.
 - Proposals replace the parent's SQL with the fork's version on accept. There is no automatic 3-way merge.
 - **Rate limits use fixed windows**, so a client can burst up to twice the limit across a window boundary. Counting a request costs one database write, including reads.
 - Fork lists are not shown (only a count), because a fork's slug is its read access.

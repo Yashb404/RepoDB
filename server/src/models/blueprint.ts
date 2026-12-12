@@ -31,6 +31,11 @@ blueprintSchema.index(
   { ownerUserId: 1, createdAt: -1 },
   { partialFilterExpression: { ownerUserId: { $type: 'objectId' } } },
 );
+// Serves: GET /api/me/activity (recent forks of a user's blueprints).
+blueprintSchema.index(
+  { 'forkedFrom.slug': 1, createdAt: -1 },
+  { partialFilterExpression: { 'forkedFrom.slug': { $type: 'string' } } },
+);
 // TTL: MongoDB deletes the document once expiresAt passes (the monitor runs about every 60 s).
 blueprintSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 

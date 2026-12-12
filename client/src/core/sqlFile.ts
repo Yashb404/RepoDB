@@ -90,3 +90,16 @@ export function downloadSqlFile(input: RunInput, title: string): void {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+type StagedImport = { input: RunInput; note?: string; findings: FieldFinding[] };
+let pendingSqlImport: StagedImport | null = null;
+
+export function stagePendingSqlImport(next: StagedImport): void {
+  pendingSqlImport = next;
+}
+
+export function consumePendingSqlImport(): StagedImport | null {
+  const current = pendingSqlImport;
+  pendingSqlImport = null;
+  return current;
+}

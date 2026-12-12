@@ -161,3 +161,168 @@ describe('GET /api/me/blueprints', () => {
     expect(new Date(bp.updatedAt).getTime()).toBeGreaterThan(new Date(bp.createdAt).getTime());
   });
 });
+
+describe('GET /api/me/proposals', () => {
+  it('requires a session and returns only open non-expired proposals on caller blueprints', async () => {
+    const app = makeApp();
+    expect((await request(app).get('/api/me/proposals')).status).toBe(401);
+
+    const alice = await signInAs(app, 'alice');
+    const bob = await signInAs(app, 'bob');
+
+    const parent = (await alice.post('/api/blueprints').set('Origin', ORIGIN).send({ ...BP_BODY, title: 'Alice Parent' })).body as {
+      slug: string;
+    };
+    const bobsBp = (await bob.post('/api/blueprints').set('Origin', ORIGIN).send({ ...BP_BODY, title: 'Bob Parent' })).body as {
+      slug: string;
+    };
+
+    const bobFork = (await bob.post(`/api/blueprints/${parent.slug}/forks`).set('Origin', ORIGIN).send({})).body as { slug: string };
+    await bob
+      .post(`/api/blueprints/${bobFork.slug}/revisions`)
+      .set('Origin', ORIGIN)
+      .send({ schemaSql: BP_BODY.schemaSql, seedSql: BP_BODY.seedSql, querySql: 'SELECT 2;', message: 'bob change' });
+
+    const pOpen = (
+      await bob.post(`/api/blueprints/${parent.slug}/proposals`).set('Origin', ORIGIN).send({ fromSlug: bobFork.slug, title: 'Open item' })
+    ).body as { number: number };
+    const pAccepted = (
+      await bob.post(`/api/blueprints/${parent.slug}/proposals`).set('Origin', ORIGIN).send({ fromSlug: bobFork.slug, title: 'Accepted item' })
+    ).body as { number: number };
+    await alice.post(`/api/blueprints/${parent.slug}/proposals/${pAccepted.number}/accept`).set('Origin', ORIGIN);
+
+    // Bob's own blueprint gets a proposal from Alice — must NOT show up for Alice.
+    const aliceForkOfBob = (await alice.post(`/api/blueprints/${bobsBp.slug}/forks`).set('Origin', ORIGIN).send({})).body as {
+      slug: string;
+    };
+    await alice
+      .post(`/api/blueprints/${aliceForkOfBob.slug}/revisions`)
+      .set('Origin', ORIGIN)
+      .send({ schemaSql: BP_BODY.schemaSql, seedSql: BP_BODY.seedSql, querySql: 'SELECT 3;', message: 'alice edit' });
+    await alice
+      .post(`/api/blueprints/${bobsBp.slug}/proposals`)
+      .set('Origin', ORIGIN)
+      .send({ fromSlug: aliceForkOfBob.slug, title: 'Bob only' });
+
+    const res = await alice.get('/api/me/proposals?status=open');
+    expect(res.status).toBe(200);
+    const items = res.body as Record<string, unknown>[];
+    expect(items).toHaveLength(1);
+    expect(Object.keys(items[0]!).sort()).toEqual([
+      'blueprintSlug',
+      'blueprintTitle',
+      'createdAt',
+      'fromSlug',
+      'number',
+      'title',
+    ]);
+    expect(items[0]).toMatchObject({
+      blueprintSlug: parent.slug,
+      blueprintTitle: 'Alice Parent',
+      number: pOpen.number,
+      title: 'Open item',
+      fromSlug: bobFork.slug,
+    });
+  });
+});
+
+describe('GET /api/me/activity', () => {
+  it('requires a session and excludes another user unrelated activity', async () => {
+    const app = makeApp();
+    expect((await request(app).get('/api/me/activity')).status).toBe(401);
+
+    const alice = await signInAs(app, 'alice');
+    const bob = await signInAs(app, 'bob');
+
+    await alice.post('/api/blueprints').set('Origin', ORIGIN).send({ ...BP_BODY, title: 'Alice Solo' });
+    const bobsBp = (await bob.post('/api/blueprints').set('Origin', ORIGIN).send({ ...BP_BODY, title: 'Bob Secret' })).body as {
+      slug: string;
+    };
+    await bob
+      .post(`/api/blueprints/${bobsBp.slug}/revisions`)
+      .set('Origin', ORIGIN)
+      .send({ schemaSql: BP_BODY.schemaSql, seedSql: BP_BODY.seedSql, querySql: 'SELECT 2;', message: 'bob internal' });
+
+    const res = await alice.get('/api/me/activity');
+    expect(res.status).toBe(200);
+    const events = res.body as { blueprintTitle: string; type: string }[];
+    expect(events.some((e) => e.blueprintTitle === 'Alice Solo')).toBe(true);
+    expect(JSON.stringify(events)).not.toContain('Bob Secret');
+    expect(JSON.stringify(events)).not.toContain('bob internal');
+    expect(JSON.stringify(events)).not.toContain(bobsBp.slug);
+  });
+
+  it('hides fork slug and title on fork events and asserts exact event keys', async () => {
+    const app = makeApp();
+    const alice = await signInAs(app, 'alice');
+    const bob = await signInAs(app, 'bob');
+
+    const parent = (await alice.post('/api/blueprints').set('Origin', ORIGIN).send({ ...BP_BODY, title: 'Parent Repo' })).body as {
+      slug: string;
+    };
+    const bobFork = (await bob.post(`/api/blueprints/${parent.slug}/forks`).set('Origin', ORIGIN).send({})).body as {
+      slug: string;
+    };
+    await bob
+      .post(`/api/blueprints/${bobFork.slug}/revisions`)
+      .set('Origin', ORIGIN)
+      .send({ schemaSql: BP_BODY.schemaSql, seedSql: BP_BODY.seedSql, querySql: 'SELECT 9;', message: 'secret fork edit' });
+
+    const res = await alice.get('/api/me/activity');
+    expect(res.status).toBe(200);
+    const events = res.body as Record<string, unknown>[];
+    const forkEvent = events.find((e) => e['type'] === 'fork');
+    expect(forkEvent).toBeDefined();
+    expect(Object.keys(forkEvent!).sort()).toEqual(['at', 'blueprintSlug', 'blueprintTitle', 'type']);
+    expect(forkEvent).toMatchObject({
+      type: 'fork',
+      blueprintSlug: parent.slug,
+      blueprintTitle: 'Parent Repo',
+    });
+    expect(JSON.stringify(events)).not.toContain(bobFork.slug);
+    expect(JSON.stringify(events)).not.toContain('secret fork edit');
+  });
+
+  it('merges revisions, forks, and proposals in descending time order and caps at 30', async () => {
+    const app = makeApp({
+      rateLimits: {
+        read: { limit: 500, windowMs: 60_000 },
+        write: { limit: 100, windowMs: 60_000 },
+      },
+    });
+    const alice = await signInAs(app, 'alice');
+    const bob = await signInAs(app, 'bob');
+
+    const parent = (await alice.post('/api/blueprints').set('Origin', ORIGIN).send({ ...BP_BODY, title: 'Merge Parent' })).body as {
+      slug: string;
+    };
+    const bobFork = (await bob.post(`/api/blueprints/${parent.slug}/forks`).set('Origin', ORIGIN).send({})).body as {
+      slug: string;
+    };
+
+    // Add 32 revisions + 1 proposal so merged events > 30
+    for (let i = 2; i <= 33; i++) {
+      const r = await alice
+        .post(`/api/blueprints/${parent.slug}/revisions`)
+        .set('Origin', ORIGIN)
+        .send({ schemaSql: BP_BODY.schemaSql, seedSql: BP_BODY.seedSql, querySql: `SELECT ${i};`, message: `rev ${i}` });
+      expect(r.status).toBe(201);
+    }
+    await new Promise((r) => setTimeout(r, 15));
+    const propRes = await bob
+      .post(`/api/blueprints/${parent.slug}/proposals`)
+      .set('Origin', ORIGIN)
+      .send({ fromSlug: bobFork.slug, title: 'Latest Proposal' });
+    expect(propRes.status).toBe(201);
+
+    const res = await alice.get('/api/me/activity');
+    expect(res.status).toBe(200);
+    const events = res.body as { type: string; at: string; proposalNumber?: number; rev?: number }[];
+    expect(events).toHaveLength(30);
+    expect(events[0]?.type).toBe('proposal_opened');
+    expect(events[1]).toMatchObject({ type: 'revision', rev: 33 });
+    for (let i = 1; i < events.length; i++) {
+      expect(Date.parse(events[i - 1]!.at)).toBeGreaterThanOrEqual(Date.parse(events[i]!.at));
+    }
+  });
+});

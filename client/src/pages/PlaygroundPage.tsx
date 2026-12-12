@@ -15,7 +15,7 @@ import { blueprintPath, navigate } from '../core/route';
 import type { RunInput } from '../core/runner/types';
 import type { EngineApi } from '../core/runner/useEngine';
 import { scanInput, type FieldFinding } from '../core/secrets';
-import { downloadSqlFile, fromSqlFile } from '../core/sqlFile';
+import { consumePendingSqlImport, downloadSqlFile, fromSqlFile } from '../core/sqlFile';
 import { Button, Dialog, Menu, menuItemClasses } from '../ui';
 
 type Replaced = { input: RunInput; presetId: string | null; byTitle: string };
@@ -29,12 +29,20 @@ type Props = {
 
 export function PlaygroundPage({ preset: initialPresetId, engine, flash, onFlash }: Props) {
   const initialPreset = PRESETS.find((p) => p.id === initialPresetId) ?? (PRESETS[0] as Preset);
-  const [input, setInput] = useState<RunInput>(() => pickInput(initialPreset));
-  const [presetId, setPresetId] = useState<string | null>(initialPreset.id);
+  const [stagedImport] = useState(() => consumePendingSqlImport());
+  const [input, setInput] = useState<RunInput>(() => (stagedImport ? stagedImport.input : pickInput(initialPreset)));
+  const [presetId, setPresetId] = useState<string | null>(() => (stagedImport ? null : initialPreset.id));
   const [replaced, setReplaced] = useState<Replaced | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [localLinkOpen, setLocalLinkOpen] = useState(false);
-  const [importNotice, setImportNotice] = useState<{ message: string; findings?: FieldFinding[] } | null>(null);
+  const [importNotice, setImportNotice] = useState<{ message: string; findings?: FieldFinding[] } | null>(() =>
+    stagedImport && (stagedImport.note || stagedImport.findings.length > 0)
+      ? {
+          message: stagedImport.note ?? 'Potential secrets detected in the imported file.',
+          findings: stagedImport.findings,
+        }
+      : null,
+  );
   const [pendingImport, setPendingImport] = useState<{ input: RunInput; note?: string; findings: FieldFinding[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const { saving, error: saveError, clearError, save } = usePlaygroundSave();

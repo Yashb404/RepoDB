@@ -11,6 +11,7 @@ export const REDACT_PATHS = [
   '*.schemaSql',
   '*.seedSql',
   '*.querySql',
+  '*.slugs',
 ];
 
 export function createLogger(): Logger {

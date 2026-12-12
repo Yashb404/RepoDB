@@ -18,6 +18,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
 import { LandingPage } from './pages/LandingPage';
 import { NotFound } from './pages/NotFound';
+import { ProposalsInboxPage } from './pages/ProposalsInboxPage';
 import { SecurityPage } from './pages/SecurityPage';
 
 const WorkspaceShell = lazy(() => import('./components/WorkspaceShell'));
@@ -107,6 +108,7 @@ export function App() {
             </Suspense>
           )}
           {route.page === 'dashboard' && <DashboardPage />}
+          {route.page === 'proposals' && <ProposalsInboxPage />}
           {route.page === 'account' && <AccountPage />}
           {route.page === 'missing' && <NotFound />}
         </div>

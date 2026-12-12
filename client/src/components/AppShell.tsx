@@ -1,9 +1,34 @@
-import { Keyboard, LayoutDashboard, Menu as MenuIcon, PanelLeft, Plus, SquareTerminal, UserRound, X, type LucideIcon } from 'lucide-react';
+import {
+  BookOpen,
+  FlaskConical,
+  GitPullRequest,
+  Keyboard,
+  Laptop,
+  LayoutDashboard,
+  Menu as MenuIcon,
+  PanelLeft,
+  Plus,
+  ShieldCheck,
+  SquareTerminal,
+  UserRound,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../core/auth';
-import { usePersistentFlag } from '../core/hooks';
-import { accountPath, dashboardPath, playgroundPath, type Route } from '../core/route';
-import { buttonClasses, GitHubMark } from '../ui';
+import { useOpenProposalCount, usePersistentFlag, useRecent } from '../core/hooks';
+import { PRESETS } from '../core/presets';
+import {
+  accountPath,
+  blueprintPath,
+  dashboardPath,
+  howItWorksPath,
+  myProposalsPath,
+  playgroundPath,
+  securityPath,
+  type Route,
+} from '../core/route';
+import { Badge, buttonClasses, GitHubMark } from '../ui';
 import { SignInLink, UserMenu } from './AccountControls';
 import { Link } from './Link';
 import { Logo } from './Logo';
@@ -16,7 +41,8 @@ const ROUTE_LABEL: Record<Route['page'], string> = {
   playground: 'Playground',
   blueprint: 'Blueprint',
   dashboard: 'Dashboard',
-  account: 'Account',
+  proposals: 'Proposals',
+  account: 'Settings',
   local: 'Local link',
   missing: 'Not found',
 };
@@ -26,13 +52,28 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   active: (route: Route) => boolean;
+  badge?: number;
 }
 
-const NAV: NavItem[] = [
+const WORKSPACE_NAV: NavItem[] = [
   { to: dashboardPath, label: 'Dashboard', icon: LayoutDashboard, active: (r) => r.page === 'dashboard' },
   { to: playgroundPath(), label: 'Playground', icon: SquareTerminal, active: (r) => r.page === 'playground' || r.page === 'local' },
 ];
+
+const PROPOSALS_NAV: NavItem = {
+  to: myProposalsPath,
+  label: 'Proposals',
+  icon: GitPullRequest,
+  active: (r) => r.page === 'proposals',
+};
+
 const ACCOUNT_NAV: NavItem = { to: accountPath, label: 'Account', icon: UserRound, active: (r) => r.page === 'account' };
+const BROWSER_NAV: NavItem = { to: accountPath, label: 'This browser', icon: Laptop, active: (r) => r.page === 'account' };
+
+const LEARN_NAV: NavItem[] = [
+  { to: howItWorksPath, label: 'How it works', icon: BookOpen, active: (r) => r.page === 'how' },
+  { to: securityPath, label: 'Security', icon: ShieldCheck, active: (r) => r.page === 'security' },
+];
 
 /**
  * Every page except the landing page: a left sidebar (a drawer below 1024px) and a slim top bar.
@@ -158,6 +199,31 @@ export function AppShell({
   );
 }
 
+function SidebarNavList({ items, route, collapsed }: { items: NavItem[]; route: Route; collapsed: boolean }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      {items.map(({ to, label, icon: Icon, active, badge }) => {
+        const current = active(route);
+        return (
+          <Link
+            key={to + label}
+            to={to}
+            aria-current={current ? 'page' : undefined}
+            title={collapsed ? (badge ? `${label} (${badge})` : label) : undefined}
+            className={`relative flex h-8 items-center gap-2.5 rounded-md text-[13px] transition-colors ${collapsed ? 'justify-center' : 'px-2.5'} ${
+              current ? 'bg-surface-2 font-medium text-fg' : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
+            }`}
+          >
+            <Icon size={16} aria-hidden="true" className={current ? 'text-brand' : ''} />
+            <span className={collapsed ? 'sr-only' : 'flex-1 truncate'}>{label}</span>
+            {!collapsed && badge !== undefined && badge > 0 && <Badge tone="accent">{badge}</Badge>}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
 function Sidebar({
   route,
   returnTo,
@@ -170,36 +236,98 @@ function Sidebar({
   onOpenShortcuts?: () => void;
 }) {
   const { enabled, user } = useAuth();
-  const items = user ? [...NAV, ACCOUNT_NAV] : NAV;
+  const openProposalTotal = useOpenProposalCount(route);
+  const recent = useRecent(5);
+
+  const workspaceItems: NavItem[] = user
+    ? [...WORKSPACE_NAV, { ...PROPOSALS_NAV, badge: openProposalTotal }, ACCOUNT_NAV]
+    : [...WORKSPACE_NAV, BROWSER_NAV];
 
   return (
-    <div className="flex h-full flex-col gap-1 p-2">
-      <div className={`flex h-10 items-center ${collapsed ? 'justify-center' : 'px-2'}`}>
+    <div className="flex h-full flex-col gap-2 p-2">
+      <div className={`flex h-10 shrink-0 items-center ${collapsed ? 'justify-center' : 'px-2'}`}>
         <Logo showName={!collapsed} />
       </div>
 
-      <nav aria-label="Main navigation" className="mt-3 flex flex-col gap-0.5">
-        {!collapsed && <p className="px-2.5 pb-1 text-[11px] font-medium text-fg-subtle">Workspace</p>}
-        {items.map(({ to, label, icon: Icon, active }) => {
-          const current = active(route);
-          return (
-            <Link
-              key={to}
-              to={to}
-              aria-current={current ? 'page' : undefined}
-              title={collapsed ? label : undefined}
-              className={`flex h-8 items-center gap-2.5 rounded-md text-[13px] transition-colors ${collapsed ? 'justify-center' : 'px-2.5'} ${
-                current ? 'bg-surface-2 font-medium text-fg' : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
-              }`}
-            >
-              <Icon size={16} aria-hidden="true" className={current ? 'text-brand' : ''} />
-              <span className={collapsed ? 'sr-only' : ''}>{label}</span>
-            </Link>
-          );
-        })}
+      <nav aria-label="Main navigation" className="mt-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+        <div className="shrink-0">
+          {!collapsed && <p className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-fg-subtle">Workspace</p>}
+          <SidebarNavList items={workspaceItems} route={route} collapsed={collapsed} />
+        </div>
+
+        {!collapsed && recent.length > 0 && (
+          <div className="flex min-h-0 flex-col">
+            <p className="shrink-0 px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-fg-subtle">Recent</p>
+            <ul className="space-y-0.5 overflow-y-auto">
+              {recent.map((entry) => {
+                const active = route.page === 'blueprint' && route.slug === entry.slug;
+                return (
+                  <li key={entry.slug}>
+                    <Link
+                      to={blueprintPath(entry.slug)}
+                      className={`flex h-8 items-center justify-between gap-2 rounded-md px-2.5 text-[13px] transition-colors ${
+                        active ? 'bg-surface-2 font-medium text-fg' : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
+                      }`}
+                    >
+                      <span className="min-w-0 truncate">{entry.title}</span>
+                      <Badge>rev {entry.rev}</Badge>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {!collapsed && (
+          <div className="shrink-0">
+            <p className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-fg-subtle">Examples</p>
+            <ul className="space-y-0.5">
+              {PRESETS.map((preset) => {
+                const active = route.page === 'playground' && route.preset === preset.id;
+                return (
+                  <li key={preset.id}>
+                    <Link
+                      to={playgroundPath(preset.id)}
+                      className={`flex h-8 items-center gap-2 rounded-md px-2.5 text-[13px] transition-colors ${
+                        active ? 'bg-surface-2 font-medium text-fg' : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
+                      }`}
+                    >
+                      <FlaskConical size={14} aria-hidden="true" className="shrink-0 text-fg-subtle" />
+                      <span className="min-w-0 truncate">{preset.title}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        <div className="shrink-0">
+          {!collapsed && <p className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-fg-subtle">Learn</p>}
+          <SidebarNavList items={LEARN_NAV} route={route} collapsed={collapsed} />
+        </div>
       </nav>
 
-      <div className="mt-auto flex flex-col gap-2 border-t border-border pt-2">
+      <div className="mt-auto flex shrink-0 flex-col gap-2 border-t border-border pt-2">
+        {enabled && !user && !collapsed && (
+          <div className="space-y-2 rounded-lg border border-border bg-surface p-2.5">
+            <p className="text-xs text-fg-muted">Sign in to sync your blueprints</p>
+            <div className="[&>a]:w-full">
+              <SignInLink returnTo={returnTo} />
+            </div>
+          </div>
+        )}
+        {enabled && !user && collapsed && (
+          <div className="flex justify-center">
+            <SignInLink returnTo={returnTo} compact />
+          </div>
+        )}
+        {enabled && user && (
+          <div className={collapsed ? 'flex justify-center' : ''}>
+            <UserMenu user={user} returnTo={returnTo} placement="above" align="left" variant={collapsed ? 'icon' : 'row'} />
+          </div>
+        )}
         {onOpenShortcuts && (
           <button
             type="button"
@@ -223,16 +351,6 @@ function Sidebar({
           {!collapsed && <span className="text-[12px] text-fg-subtle">Theme</span>}
           <ThemeSwitch compact={collapsed} />
         </div>
-        {enabled && !user && (
-          <div className={collapsed ? 'flex justify-center' : '[&>a]:w-full'}>
-            <SignInLink returnTo={returnTo} compact={collapsed} />
-          </div>
-        )}
-        {enabled && user && (
-          <div className={collapsed ? 'flex justify-center' : ''}>
-            <UserMenu user={user} returnTo={returnTo} placement="above" align="left" variant={collapsed ? 'icon' : 'row'} />
-          </div>
-        )}
       </div>
     </div>
   );

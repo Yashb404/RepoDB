@@ -13,7 +13,8 @@ interface Options {
 // Reads (GET/HEAD) and writes (everything else) have separate budgets.
 export function rateLimit({ rules, now = Date.now }: Options): RequestHandler {
   return async (req, res, next) => {
-    const kind = req.method === 'GET' || req.method === 'HEAD' ? 'read' : 'write';
+    const isLookup = req.method === 'POST' && req.baseUrl + req.path === '/api/blueprints/lookup';
+    const kind = req.method === 'GET' || req.method === 'HEAD' || isLookup ? 'read' : 'write';
     const { limit, windowMs } = rules[kind];
     const t = now();
     const windowNumber = Math.floor(t / windowMs);

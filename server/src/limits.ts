@@ -1,4 +1,4 @@
-export { ANON_EXPIRIES, MAX_CHARS, MAX_REVISIONS, SIGNED_IN_EXPIRIES } from '@repodb/contract';
+export { ANON_EXPIRIES, LOOKUP_MAX_SLUGS, MAX_CHARS, MAX_REVISIONS, SIGNED_IN_EXPIRIES, SLUG_PATTERN } from '@repodb/contract';
 
 // Single source of truth for server-only limits.
 export const BODY_LIMIT_BYTES = 128 * 1024;

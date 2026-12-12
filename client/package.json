@@ -25,7 +25,8 @@
     "lucide-react": "1.91.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sql-formatter": "15.10.0"
+    "sql-formatter": "15.10.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",

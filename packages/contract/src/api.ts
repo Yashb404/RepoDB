@@ -92,17 +92,51 @@ export interface AuthMe {
   user: AuthUser | null;
 }
 
-export interface MyBlueprint {
+export interface BlueprintSummary {
   slug: string;
   title: string;
   latestRev: number;
   forkCount: number;
   forkedFrom: ForkedFrom | null;
-  showAuthor: boolean;
-  openProposals: number;
+  openProposals: number | null;
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
+  lastMessage: string;
+}
+
+export interface MyBlueprint extends BlueprintSummary {
+  showAuthor: boolean;
+  openProposals: number;
+}
+
+export interface MyProposal {
+  blueprintSlug: string;
+  blueprintTitle: string;
+  number: number;
+  title: string;
+  fromSlug: string;
+  createdAt: string;
+}
+
+export type ActivityEventType = 'revision' | 'fork' | 'proposal_opened' | 'proposal_accepted' | 'proposal_declined';
+
+export interface ActivityEvent {
+  type: ActivityEventType;
+  at: string;
+  blueprintSlug: string;
+  blueprintTitle: string;
+  rev?: number;
+  proposalNumber?: number;
+  message?: string;
+}
+
+export interface LookupRequest {
+  slugs: string[];
+}
+
+export interface LookupResponse {
+  blueprints: BlueprintSummary[];
 }
 
 export interface CreateBlueprintRequest {

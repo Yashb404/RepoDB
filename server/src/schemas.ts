@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_CHARS, MAX_REVISIONS, MAX_SIGNED_IN_EXPIRY_DAYS } from './limits.js';
+import { LOOKUP_MAX_SLUGS, MAX_CHARS, MAX_REVISIONS, MAX_SIGNED_IN_EXPIRY_DAYS, SLUG_PATTERN } from './limits.js';
 
 // Request schemas. Every one is strict: unknown keys are rejected, and every field must be a
 // plain string/enum, so an operator object like {"$gt": ""} can never reach a Mongo query.
@@ -55,6 +55,10 @@ export const ListProposalsQuery = z.strictObject({
   from: z.string().regex(/^[A-Za-z0-9_-]{21}$/).optional(),
 });
 
+export const MeProposalsQuery = z.strictObject({
+  status: z.enum(['open', 'all']).default('open'),
+});
+
 // ?rev=N must be a single string of digits (Express gives an array for ?rev=1&rev=2).
 export const GetBlueprintQuery = z.strictObject({
   rev: z
@@ -65,8 +69,15 @@ export const GetBlueprintQuery = z.strictObject({
     .optional(),
 });
 
-const SLUG = /^[A-Za-z0-9_-]{21}$/;
+export const LookupBody = z.strictObject({
+  slugs: z
+    .array(z.string().regex(SLUG_PATTERN))
+    .min(1)
+    .max(LOOKUP_MAX_SLUGS)
+    .transform((arr) => [...new Set(arr)]),
+});
+
 /** A slug that can't exist is simply "not found"; we don't tell callers what a valid slug looks like. */
 export function isSlug(value: unknown): value is string {
-  return typeof value === 'string' && SLUG.test(value);
+  return typeof value === 'string' && SLUG_PATTERN.test(value);
 }

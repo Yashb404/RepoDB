@@ -122,6 +122,16 @@ async function main() {
       await p.waitForTimeout(1000);
       await shot('proposal');
 
+      // Signed-out dashboard and local profile ("This browser") screenshots before signing in.
+      await p.goto(WEB + '/me');
+      await p.getByRole('heading', { name: 'Your workspace' }).waitFor();
+      await p.waitForTimeout(500);
+      await shot('dashboard-signed-out');
+      await p.goto(WEB + '/settings');
+      await p.getByRole('heading', { level: 1, name: 'This browser' }).waitFor();
+      await p.waitForTimeout(500);
+      await shot('this-browser', true);
+
       // Sign in as alice, link her blueprints, then have bob fork and propose so the dashboard shows an open proposal.
       await p.goto(WEB + '/me');
       await p.getByRole('link', { name: 'Sign in with GitHub' }).first().click();

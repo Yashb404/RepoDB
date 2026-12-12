@@ -12,6 +12,8 @@ describe('parseRoute', () => {
     expect(parseRoute('/local/', '')).toEqual({ page: 'local' });
     expect(parseRoute('/me', '')).toEqual({ page: 'dashboard' });
     expect(parseRoute('/me/', '')).toEqual({ page: 'dashboard' });
+    expect(parseRoute('/me/proposals', '')).toEqual({ page: 'proposals' });
+    expect(parseRoute('/me/proposals/', '')).toEqual({ page: 'proposals' });
     expect(parseRoute('/settings', '')).toEqual({ page: 'account' });
     expect(parseRoute('/settings/', '')).toEqual({ page: 'account' });
   });

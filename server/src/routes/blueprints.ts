@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import { claim, create, createRevision, fork, history, patch, regenerateKey, remove, show } from '../controllers/blueprints.js';
+import { claim, create, createRevision, fork, history, lookup, patch, regenerateKey, remove, show } from '../controllers/blueprints.js';
 import { accept, decline, detail, list, propose } from '../controllers/proposals.js';
 
 // Express 5 passes rejected promises from async handlers to the error handler; no wrapper needed.
 // There is deliberately no GET / (no listing): a slug is the only way in.
 export function blueprintsRouter(): Router {
   const router = Router();
+  router.post('/lookup', lookup);
   router.post('/', create);
   router.get('/:slug', show);
   router.patch('/:slug', patch); // session owner

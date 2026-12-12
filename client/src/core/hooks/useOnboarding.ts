@@ -1,10 +1,10 @@
-import type { MyBlueprint } from '@repodb/contract';
+import type { BlueprintSummary } from '@repodb/contract';
 import { useMemo } from 'react';
 import { useAuth } from '../auth';
 import { computeOnboardingSteps, HAS_RUN_KEY, ONBOARDING_DISMISSED_KEY } from '../dashboard';
 import { usePersistentFlag } from './usePersistentFlag';
 
-export function useOnboarding(input: { serverList: readonly MyBlueprint[] | null; localEntries: readonly { slug: string }[] }) {
+export function useOnboarding(input: { serverList: readonly BlueprintSummary[] | null; localEntries: readonly { slug: string }[] }) {
   const { enabled, loading, user } = useAuth();
   const [hasRun] = usePersistentFlag(HAS_RUN_KEY, false);
   const [dismissed, setDismissed] = usePersistentFlag(ONBOARDING_DISMISSED_KEY, false);

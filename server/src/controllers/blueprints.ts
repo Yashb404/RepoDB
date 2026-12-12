@@ -1,9 +1,10 @@
+import type { LookupResponse } from '@repodb/contract';
 import type { Request, Response } from 'express';
 import { AppError, notFound } from '../errors.js';
 import { bearerToken, requireOwnerAuth, requireSessionUser } from '../lib/auth.js';
 import { parse } from '../lib/validate.js';
 import type { SessionUser } from '../middleware/session.js';
-import { AddRevisionBody, CreateBlueprintBody, ForkBody, GetBlueprintQuery, isSlug, PatchBlueprintBody } from '../schemas.js';
+import { AddRevisionBody, CreateBlueprintBody, ForkBody, GetBlueprintQuery, isSlug, LookupBody, PatchBlueprintBody } from '../schemas.js';
 import {
   claimBlueprint,
   createBlueprint,
@@ -15,6 +16,7 @@ import {
   setShowAuthor,
 } from '../services/blueprints.js';
 import { addRevision } from '../services/revisions.js';
+import { lookupBlueprints } from '../services/summaries.js';
 
 // Controllers translate HTTP <-> service calls. No business rules here.
 
@@ -29,6 +31,13 @@ function assertAllowedExpiry(expiry: string, user: SessionUser | undefined) {
   if (expiry === '90d' && !user) {
     throw new AppError('VALIDATION_ERROR', '90-day expiry requires sign-in');
   }
+}
+
+export async function lookup(req: Request, res: Response): Promise<void> {
+  const { slugs } = parse(LookupBody, req.body);
+  const user = res.locals.user as SessionUser | undefined;
+  const blueprints = await lookupBlueprints(slugs, user?._id ?? null);
+  res.json({ blueprints } satisfies LookupResponse);
 }
 
 export async function create(req: Request, res: Response): Promise<void> {

@@ -1,6 +1,7 @@
 import type { AddRevisionResult, Created, Expiry } from '@repodb/contract';
 import { ApiError, type ApiClient } from '../api';
 import { forgetOwner, ownerTokenFor, rememberOwner, type OwnedEntry, type StorageLike } from '../ownership';
+import { removeRecent } from '../recent';
 import type { RunInput } from '../runner/types';
 import { scanInput } from '../secrets';
 
@@ -66,6 +67,7 @@ export async function deleteBlueprint(ctx: ActionContext, slug: string, ownedByY
   const token = ownedByYou ? null : ownerTokenFor(slug, ctx.storage);
   await ctx.api.remove(slug, token);
   forgetOwner(slug, ctx.storage);
+  removeRecent(slug, ctx.storage);
 }
 
 export async function linkToAccount(ctx: ActionContext, slug: string): Promise<{ slug: string }> {
