@@ -23,7 +23,8 @@ const create = (app: ReturnType<typeof testApp>, ip = '1.2.3.4') =>
 
 describe('limits', () => {
   it('allows exactly the limit, then answers 429 in the standard error shape', async () => {
-    const app = testApp(uri, { rateLimits: small });
+    const fixed = Date.now();
+    const app = testApp(uri, { rateLimits: small, now: () => fixed });
     for (let i = 0; i < 3; i++) expect((await create(app)).status).toBe(201);
 
     const res = await create(app);
@@ -36,7 +37,8 @@ describe('limits', () => {
   });
 
   it('counts down RateLimit-Remaining', async () => {
-    const app = testApp(uri, { rateLimits: small });
+    const fixed = Date.now();
+    const app = testApp(uri, { rateLimits: small, now: () => fixed });
     const first = await create(app);
     const second = await create(app);
     expect(first.headers['ratelimit-remaining']).toBe('2');
@@ -91,14 +93,16 @@ describe('limits', () => {
 
 describe('who is counted', () => {
   it('gives every client IP its own budget', async () => {
-    const app = testApp(uri, { rateLimits: small });
+    const fixed = Date.now();
+    const app = testApp(uri, { rateLimits: small, now: () => fixed });
     for (let i = 0; i < 3; i++) await create(app, '1.2.3.4');
     expect((await create(app, '1.2.3.4')).status).toBe(429);
     expect((await create(app, '5.6.7.8')).status).toBe(201);
   });
 
   it('ignores addresses a client prepends to X-Forwarded-For (only the proxy-added one counts)', async () => {
-    const app = testApp(uri, { rateLimits: small });
+    const fixed = Date.now();
+    const app = testApp(uri, { rateLimits: small, now: () => fixed });
     // Same real IP (rightmost), different spoofed prefixes: still one budget.
     for (let i = 0; i < 3; i++) await create(app, `9.9.9.${i}, 1.2.3.4`);
     expect((await create(app, '7.7.7.7, 1.2.3.4')).status).toBe(429);

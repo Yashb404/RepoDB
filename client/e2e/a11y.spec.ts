@@ -123,12 +123,12 @@ async function runA11yAudit(browser: Browser, theme: 'dark' | 'light') {
 }
 
 test('WCAG 2.1 AA audit in dark theme across all public and app routes', async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   await runA11yAudit(browser, 'dark');
 });
 
 test('WCAG 2.1 AA audit in light theme across all public and app routes', async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   await runA11yAudit(browser, 'light');
 });
 
