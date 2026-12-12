@@ -36,6 +36,10 @@ const FILES: { field: Field; order: number; name: string; label: string; limit: 
 const RESULTS_MIN = 120;
 const RESULTS_MAX = 1200;
 const EDITOR_MIN = 140;
+const FILES_MIN = 180;
+const FILES_MAX = 320;
+const INSPECTOR_MIN = 224;
+const INSPECTOR_MAX = 360;
 const INSPECTOR_KEY = 'repodb:inspector-collapsed:v1';
 
 function readInspectorDefault(): boolean {
@@ -64,9 +68,9 @@ type Props = {
 /**
  * IDE-style SQL workbench:
  * - Top toolbar (optional title/status + Format, Run, Save/actions, Inspector toggle)
- * - Left (240px): file list 1/2/3 + Tables schema browser
+ * - Left: resizable file list 1/2/3 + Tables schema browser
  * - Centre: all 3 CodeMirror editors (visibility:hidden preserves undo history) + resizable Results
- * - Right (300px, collapsible): Run timing chart, History, Share
+ * - Right (resizable, collapsible): Run timing chart, History, Share
  * - Bottom 24px status bar: engine state/version, cursor Ln/Col, file size vs limit, last run time
  * - Phone (<1024px): Files · Editor · Results · Inspector tabs + floating bottom-right Run button
  */
@@ -91,8 +95,16 @@ export function Workbench({
   const [pendingRestore, setPendingRestore] = useState<RunHistoryEntry | null>(null);
   const formatTimer = useRef<number | null>(null);
   const [resultsHeight, setResultsHeight] = usePersistentNumber('repodb:results-height:v1', 300, RESULTS_MIN, RESULTS_MAX);
+  const [filesWidth, setFilesWidth] = usePersistentNumber('repodb:files-width:v1', 240, FILES_MIN, FILES_MAX);
+  const [inspectorWidth, setInspectorWidth] = usePersistentNumber(
+    'repodb:inspector-width:v1',
+    300,
+    INSPECTOR_MIN,
+    INSPECTOR_MAX,
+  );
   const [maximized, setMaximized] = useState(false);
   const column = useRef<HTMLDivElement>(null);
+  const workspaceRow = useRef<HTMLDivElement>(null);
 
   const toggleInspector = () => {
     setInspectorCollapsed((prev) => {
@@ -239,11 +251,12 @@ export function Workbench({
       </div>
 
       {/* Main 3-column IDE area */}
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* Left pane: Files + Tables (240px desktop) */}
+      <div ref={workspaceRow} className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        {/* Left pane: Files + Tables (resizable on desktop) */}
         <aside
           aria-label="Files"
-          className={`shrink-0 flex-col border-border bg-sidebar lg:flex lg:w-60 lg:border-r ${
+          style={{ width: `${filesWidth}px` }}
+          className={`shrink-0 flex-col border-border bg-sidebar lg:flex lg:border-r ${
             phoneTab === 'files' ? 'flex flex-1 overflow-y-auto' : 'hidden'
           }`}
         >
@@ -297,6 +310,16 @@ export function Workbench({
             </div>
           )}
         </aside>
+        <ResizeHandle
+          label="Resize files pane"
+          orientation="vertical"
+          value={filesWidth}
+          min={FILES_MIN}
+          max={FILES_MAX}
+          onChange={setFilesWidth}
+          fromPointer={(x) => x - (workspaceRow.current?.getBoundingClientRect().left ?? x)}
+          className="hidden lg:block"
+        />
 
         {/* Centre: Editor + Results */}
         <div
@@ -417,10 +440,25 @@ export function Workbench({
           </section>
         </div>
 
-        {/* Right Inspector (300px, collapsible) */}
+        {!inspectorCollapsed && (
+          <ResizeHandle
+            label="Resize inspector pane"
+            orientation="vertical"
+            value={inspectorWidth}
+            min={INSPECTOR_MIN}
+            max={INSPECTOR_MAX}
+            onChange={setInspectorWidth}
+            reverse
+            fromPointer={(x) => (workspaceRow.current?.getBoundingClientRect().right ?? x) - x}
+            className="hidden lg:block"
+          />
+        )}
+
+        {/* Right Inspector (resizable and collapsible) */}
         <aside
           aria-label="Inspector"
-          className={`shrink-0 flex-col border-border bg-sidebar lg:w-[300px] lg:border-l ${
+          style={{ width: `${inspectorWidth}px` }}
+          className={`shrink-0 flex-col border-border bg-sidebar lg:border-l ${
             phoneTab === 'inspector' ? 'flex flex-1 overflow-y-auto' : inspectorCollapsed ? 'hidden' : 'hidden lg:flex'
           }`}
         >

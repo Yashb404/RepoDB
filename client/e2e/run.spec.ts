@@ -176,6 +176,57 @@ test('Inspector is open at 1440px and collapsed by default at 1024px', async ({ 
   await laptopCtx.close();
 });
 
+test('playground panes resize independently and persist their sizes', async ({ page }) => {
+  await page.goto('/new?preset=jsonb-filter');
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
+
+  const files = page.getByRole('complementary', { name: 'Files' });
+  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  const drag = async (label: string, dx: number, dy: number) => {
+    const handle = page.getByRole('separator', { name: label });
+    const box = await handle.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + box!.width / 2 + dx, box!.y + box!.height / 2 + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+
+  const filesWidth = await files.evaluate((el) => el.getBoundingClientRect().width);
+  await drag('Resize files pane', 48, 0);
+  await expect.poll(() => files.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(filesWidth + 24);
+  await page.getByRole('separator', { name: 'Resize files pane' }).focus();
+  const resizedFilesValue = Number(await page.getByRole('separator', { name: 'Resize files pane' }).getAttribute('aria-valuenow'));
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('separator', { name: 'Resize files pane' })).toHaveAttribute(
+    'aria-valuenow',
+    String(resizedFilesValue - 32),
+  );
+
+  const inspectorWidth = await inspector.evaluate((el) => el.getBoundingClientRect().width);
+  const inspectorHandle = page.getByRole('separator', { name: 'Resize inspector pane' });
+  await drag('Resize inspector pane', -48, 0);
+  await expect.poll(() => inspector.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(inspectorWidth + 24);
+  const resizedInspectorValue = Number(await inspectorHandle.getAttribute('aria-valuenow'));
+  await inspectorHandle.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(inspectorHandle).toHaveAttribute('aria-valuenow', String(resizedInspectorValue - 32));
+
+  const results = page.getByRole('region', { name: 'Results' });
+  const resultsHeight = await results.evaluate((el) => el.getBoundingClientRect().height);
+  await drag('Resize results', 0, -48);
+  await expect.poll(() => results.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(resultsHeight + 24);
+
+  const finalFilesWidth = await files.evaluate((el) => el.getBoundingClientRect().width);
+  const finalInspectorWidth = await inspector.evaluate((el) => el.getBoundingClientRect().width);
+  const finalResultsHeight = await results.evaluate((el) => el.getBoundingClientRect().height);
+  await page.reload();
+  await expect(page.getByText(/Postgres \d+/).first()).toBeVisible();
+  await expect.poll(() => files.evaluate((el) => el.getBoundingClientRect().width)).toBeCloseTo(finalFilesWidth, 0);
+  await expect.poll(() => inspector.evaluate((el) => el.getBoundingClientRect().width)).toBeCloseTo(finalInspectorWidth, 0);
+  await expect.poll(() => results.evaluate((el) => el.getBoundingClientRect().height)).toBeCloseTo(finalResultsHeight, 0);
+});
+
 test('phone 390px floating Run button switches to Results tab', async ({ browser }) => {
   const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const mob = await mobCtx.newPage();

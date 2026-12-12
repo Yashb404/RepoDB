@@ -47,12 +47,11 @@ async function main() {
       }, theme);
       const p = await ctx.newPage();
       const shot = (name: string, fullPage = false) => p.screenshot({ path: path.join(OUT, `${theme}-${name}.png`), fullPage });
-      const responsiveShots = async (name: string) => {
+      const assertResponsiveNoOverflow = async (name: string) => {
         for (const width of [1024, 768, 390]) {
           await p.setViewportSize({ width, height: width === 390 ? 844 : 900 });
           const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           if (overflow > 0) throw new Error(`${name} overflows horizontally at ${width}px by ${overflow}px`);
-          await shot(`${name}-${width}`);
         }
         await p.setViewportSize({ width: 1440, height: 900 });
       };
@@ -60,22 +59,36 @@ async function main() {
       await p.goto(WEB + '/');
       await p.waitForTimeout(800);
       await shot('landing');
-      await responsiveShots('landing');
+      await assertResponsiveNoOverflow('landing');
+
+      if (theme === 'light') {
+        await p.goto(WEB + '/how-it-works');
+        await p.getByRole('heading', { name: 'Your first blueprint in 2 minutes' }).waitFor();
+        await assertResponsiveNoOverflow('how-it-works');
+        await p.goto(WEB + '/security');
+        await p.getByRole('heading', { name: 'Security and privacy' }).waitFor();
+        await assertResponsiveNoOverflow('security');
+        await p.goto(WEB + '/new');
+        await p.getByRole('heading', { name: 'New database' }).waitFor();
+        await assertResponsiveNoOverflow('playground-start');
+        await ctx.close();
+        continue;
+      }
 
       await p.goto(WEB + '/how-it-works');
       await p.getByRole('heading', { name: 'Your first blueprint in 2 minutes' }).waitFor();
       await shot('how-it-works');
-      await responsiveShots('how-it-works');
+      await assertResponsiveNoOverflow('how-it-works');
 
       await p.goto(WEB + '/security');
       await p.getByRole('heading', { name: 'Security and privacy' }).waitFor();
       await shot('security');
-      await responsiveShots('security');
+      await assertResponsiveNoOverflow('security');
 
       await p.goto(WEB + '/new');
       await p.getByRole('heading', { name: 'New database' }).waitFor();
       await shot('playground-start');
-      await responsiveShots('playground-start');
+      await assertResponsiveNoOverflow('playground-start');
       await p.getByRole('button', { name: /Blank database/ }).click();
       await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
       await shot('playground-blank');
@@ -86,17 +99,10 @@ async function main() {
       await shot('playground-inspector');
       await p.getByRole('button', { name: 'Close inspector' }).click();
       await p.setViewportSize({ width: 1024, height: 768 });
-      await shot('playground-1024');
-      await p.setViewportSize({ width: 390, height: 844 });
-      await p.getByRole('button', { name: /^▶ Run/ }).click();
-      await p.getByRole('table').first().waitFor();
-      await shot('playground-phone');
+      let overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 0) throw new Error(`Playground overflows horizontally at 1024px by ${overflow}px`);
       await p.setViewportSize({ width: 1440, height: 900 });
 
-      if (theme === 'light') {
-        await ctx.close();
-        continue;
-      }
       await p.goto(WEB + '/how-it-works');
       await p.goto(WEB + '/security');
 
@@ -106,7 +112,6 @@ async function main() {
       await run(p);
       await p.getByRole('region', { name: 'Tables' }).getByRole('button', { name: /products/ }).waitFor();
       await shot('playground');
-      await shot('schema-browser');
       await p.getByLabel('Query SQL').fill('SELECT name\nFROM products\nWHERE price > 10;');
       await p.getByRole('button', { name: /^▶ Run/ }).click();
       await p.getByRole('alert').first().waitFor();
@@ -214,25 +219,16 @@ async function main() {
       await shot('landing-phone');
       await p.goto(WEB + '/new');
       await p.getByRole('heading', { name: 'New database' }).waitFor();
-      await shot('playground-start-phone');
+      overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 0) throw new Error(`Playground start screen overflows horizontally at 390px by ${overflow}px`);
       await p.goto(WEB + '/new?preset=jsonb-filter');
       await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
       await run(p);
+      overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 0) throw new Error(`Playground overflows horizontally at 390px by ${overflow}px`);
       await shot('playground-phone');
       await ctx.close();
     }
-    // The light blueprint view, from a fresh light context opening the same kind of page.
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await ctx.addInitScript(() => {
-      localStorage.setItem('repodb:theme:v1', 'light');
-      localStorage.setItem('repodb:welcome-seen:v1', '1');
-    });
-    const p = await ctx.newPage();
-    await p.goto(WEB + '/new?preset=jsonb-filter');
-    await p.getByText(/● Postgres \d+/).waitFor({ timeout: 60_000 });
-    await run(p);
-    await p.screenshot({ path: path.join(OUT, 'light-playground.png') });
-    await ctx.close();
   } finally {
     await browser.close();
     web.kill('SIGTERM');

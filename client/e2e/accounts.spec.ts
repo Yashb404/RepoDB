@@ -18,6 +18,7 @@ test('landing loads without PGlite wasm or worker requests and navigates to /new
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Real Postgres in your browser/ })).toBeVisible();
+  await expect(page.locator('main').getByText('Postgres compiled to WebAssembly, running in your tab', { exact: true })).toHaveCount(0);
   expect(requests.some((u) => u.includes('.wasm') || u.includes('worker'))).toBe(false);
 
   await page.getByRole('link', { name: 'Open the playground' }).click();

@@ -20,11 +20,7 @@ export function LandingPage() {
         <div aria-hidden="true" className="hero-ground pointer-events-none absolute inset-0" />
         <div className="relative mx-auto max-w-6xl px-5 pt-16 pb-20 lg:px-8 lg:pt-24">
           <div className="reveal mx-auto max-w-3xl text-center">
-            <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs text-fg-muted">
-              <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
-              Postgres compiled to WebAssembly, running in your tab
-            </p>
-            <h1 className="mt-6 text-4xl font-semibold tracking-tight text-balance text-fg sm:text-6xl">
+            <h1 className="text-4xl font-semibold tracking-tight text-balance text-fg sm:text-6xl">
               Real Postgres in your browser. <span className="text-brand-fg">Share it like a repo.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-fg-muted sm:text-lg">

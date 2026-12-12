@@ -1,8 +1,8 @@
 import type { KeyboardEvent, PointerEvent } from 'react';
 
 /**
- * A horizontal splitter. Drag it, or focus it and use the arrow keys.
- * The parent turns the pointer's Y position into a size, so this stays layout-agnostic.
+ * A splitter that supports pointer dragging and keyboard resizing.
+ * The parent converts the pointer position into a size, keeping this layout-agnostic.
  */
 export function ResizeHandle({
   label,
@@ -11,6 +11,8 @@ export function ResizeHandle({
   max,
   onChange,
   fromPointer,
+  orientation = 'horizontal',
+  reverse = false,
   step = 32,
   className = '',
 }: {
@@ -19,20 +21,28 @@ export function ResizeHandle({
   min: number;
   max: number;
   onChange: (next: number) => void;
-  fromPointer: (clientY: number) => number;
+  fromPointer: (clientPosition: number) => number;
+  orientation?: 'horizontal' | 'vertical';
+  reverse?: boolean;
   step?: number;
   className?: string;
 }) {
+  const vertical = orientation === 'vertical';
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) onChange(fromPointer(e.clientY));
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) onChange(fromPointer(vertical ? e.clientX : e.clientY));
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const next = { ArrowUp: value + step, ArrowDown: value - step, Home: max, End: min }[e.key];
+    const keyValues: Record<string, number> = vertical
+      ? reverse
+        ? { ArrowRight: value - step, ArrowLeft: value + step, Home: max, End: min }
+        : { ArrowRight: value + step, ArrowLeft: value - step, Home: max, End: min }
+      : { ArrowUp: value + step, ArrowDown: value - step, Home: max, End: min };
+    const next = keyValues[e.key];
     if (next === undefined) return;
     e.preventDefault();
     onChange(next);
@@ -41,7 +51,7 @@ export function ResizeHandle({
   return (
     <div
       role="separator"
-      aria-orientation="horizontal"
+      aria-orientation={orientation}
       aria-label={label}
       aria-valuenow={value}
       aria-valuemin={min}
@@ -50,10 +60,20 @@ export function ResizeHandle({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onKeyDown={onKeyDown}
-      className={`group relative h-2 shrink-0 cursor-row-resize touch-none outline-none ${className}`}
+      className={`group relative shrink-0 touch-none outline-none ${
+        vertical ? 'w-2 cursor-col-resize' : 'h-2 cursor-row-resize'
+      } ${className}`}
     >
-      <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border transition-colors group-hover:bg-brand/60 group-focus-visible:bg-brand" />
-      <div className="absolute top-1/2 left-1/2 h-1 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border-strong transition-colors group-hover:bg-brand/70 group-focus-visible:bg-brand" />
+      <div
+        className={`absolute bg-border transition-colors group-hover:bg-brand/60 group-focus-visible:bg-brand ${
+          vertical ? 'inset-y-0 left-1/2 w-px -translate-x-1/2' : 'inset-x-0 top-1/2 h-px -translate-y-1/2'
+        }`}
+      />
+      <div
+        className={`absolute rounded-full bg-border-strong transition-colors group-hover:bg-brand/70 group-focus-visible:bg-brand ${
+          vertical ? 'top-1/2 left-1/2 h-10 w-1 -translate-x-1/2 -translate-y-1/2' : 'top-1/2 left-1/2 h-1 w-10 -translate-x-1/2 -translate-y-1/2'
+        }`}
+      />
     </div>
   );
 }

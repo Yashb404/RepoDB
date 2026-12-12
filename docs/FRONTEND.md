@@ -63,6 +63,7 @@ All route builders live in `@repodb/contract` (`packages/contract/src/routes.ts`
 - The playground start screen is rendered when `/new` has no preset or staged SQL import. `useDashboard()` supplies up to three recent blueprint cards; examples are sourced from `core/presets.ts`.
 - The sidebar's "Your blueprints" list uses `useDashboard()` (account blueprints merged with browser-key lookups), `usePins()` for pinned-first ordering, and `useRecent()` for other users' blueprints under "Recently viewed". The search field filters title and slug locally.
 - The editor workspace is mounted behind `WorkspaceShell`; pages render state and callbacks, while `useEngine()` and the core hooks own execution and persistence.
+- On desktop, the Files and Inspector columns and the Results height use keyboard-accessible splitters; their dimensions persist with `usePersistentNumber()`. Phones use the Files, Editor, Results, and Inspector tabs instead.
 
 ### Plain async actions (`client/src/core/actions/`)
 Every action takes `ctx: { api: ApiClient, storage?: StorageLike }` plus arguments, has no React dependency, and returns data or throws `ApiError`:
